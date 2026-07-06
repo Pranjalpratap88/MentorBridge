@@ -22,4 +22,7 @@ public interface UserService {
     UserDto toggleUserLock(Long userId);
     UserDto toggleUserEnable(Long userId);
     Map<String, Object> getAdminStats();
+    
+    // Self account management
+    void deleteOwnAccount(String usernameOrEmail);
 }

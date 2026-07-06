@@ -1,7 +1,149 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { useNavigate } from 'react-router-dom';
 import userService from '../services/userService';
 import queryService from '../services/queryService';
+
+// Danger Zone Component for Account Deletion
+const DangerZone = ({ user }) => {
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [deleteConfirmText, setDeleteConfirmText] = useState('');
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
+  const navigate = useNavigate();
+  const { logout } = useAuth();
+
+  const handleDeleteAccount = async () => {
+    if (deleteConfirmText !== user.username) {
+      setDeleteError('Username does not match. Please type your username exactly.');
+      return;
+    }
+
+    if (user.userRole === 'ADMIN') {
+      setDeleteError('Admin accounts cannot be deleted through this interface.');
+      return;
+    }
+
+    setDeleting(true);
+    setDeleteError('');
+
+    try {
+      await userService.deleteOwnAccount();
+      logout();
+      navigate('/login', { replace: true, state: { message: 'Your account has been deleted successfully.' } });
+    } catch (err) {
+      setDeleteError(err.message || 'Failed to delete account. Please try again.');
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  return (
+    <>
+      <div className="bg-[#0c1427]/80 rounded-2xl p-6 border border-red-500/20">
+        <div className="flex items-start gap-4">
+          <div className="w-10 h-10 rounded-xl bg-red-500/20 flex items-center justify-center flex-shrink-0">
+            <span className="material-symbols-outlined text-red-400 text-xl">warning</span>
+          </div>
+          <div className="flex-1">
+            <h2 className="text-lg font-black text-red-400 mb-2">Danger Zone</h2>
+            <p className="text-[#9baad6] text-sm mb-4">
+              Once you delete your account, there is no going back. This action cannot be undone and will permanently remove:
+            </p>
+            <ul className="list-disc list-inside text-[#9baad6] text-sm space-y-1 mb-4">
+              <li>Your profile and all personal information</li>
+              <li>All queries and responses you've posted</li>
+              <li>Your connections and network</li>
+              <li>Your reputation points and achievements</li>
+            </ul>
+            <button
+              onClick={() => setShowDeleteModal(true)}
+              className="px-4 py-2 bg-red-500/10 text-red-400 rounded-xl font-bold text-sm hover:bg-red-500/20 transition-all flex items-center gap-2 border border-red-500/30"
+            >
+              <span className="material-symbols-outlined text-sm">delete_forever</span>
+              Delete My Account
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Delete Confirmation Modal */}
+      {showDeleteModal && (
+        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-[#0c1427] rounded-2xl w-full max-w-md border border-red-500/30 shadow-2xl">
+            <div className="p-6">
+              <div className="flex items-center gap-3 mb-4">
+                <div className="w-12 h-12 rounded-xl bg-red-500/20 flex items-center justify-center">
+                  <span className="material-symbols-outlined text-red-400 text-2xl">warning</span>
+                </div>
+                <h2 className="text-xl font-black text-red-400">Delete Account</h2>
+              </div>
+
+              {deleteError && (
+                <div className="mb-4 p-3 bg-red-500/10 border border-red-500/20 rounded-xl text-red-400 text-sm">
+                  {deleteError}
+                </div>
+              )}
+
+              <p className="text-[#9baad6] text-sm mb-4">
+                This action is <span className="text-red-400 font-bold">permanent and cannot be undone</span>. 
+                All your data will be permanently deleted.
+              </p>
+
+              <div className="mb-4">
+                <label className="block text-sm font-bold text-[#9baad6] mb-2">
+                  Type your username "<span className="text-[#dee5ff]">{user.username}</span>" to confirm:
+                </label>
+                <input
+                  type="text"
+                  value={deleteConfirmText}
+                  onChange={(e) => {
+                    setDeleteConfirmText(e.target.value);
+                    setDeleteError('');
+                  }}
+                  className="w-full bg-[#060e1d] border border-white/10 rounded-xl px-4 py-3 text-[#dee5ff] focus:border-red-500/50 focus:outline-none"
+                  placeholder={user.username}
+                  autoFocus
+                />
+              </div>
+
+              <div className="flex gap-3">
+                <button
+                  onClick={() => {
+                    setShowDeleteModal(false);
+                    setDeleteConfirmText('');
+                    setDeleteError('');
+                  }}
+                  className="flex-1 py-3 rounded-xl bg-white/5 text-[#9baad6] font-bold hover:bg-white/10 transition-all"
+                  disabled={deleting}
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleDeleteAccount}
+                  disabled={deleting || deleteConfirmText !== user.username}
+                  className="flex-1 py-3 rounded-xl bg-red-500 text-white font-bold hover:bg-red-600 disabled:opacity-50 disabled:cursor-not-allowed transition-all flex items-center justify-center gap-2"
+                >
+                  {deleting ? (
+                    <>
+                      <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                      Deleting...
+                    </>
+                  ) : (
+                    <>
+                      <span className="material-symbols-outlined text-sm">delete_forever</span>
+                      Delete Account
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+};
 
 const ProfilePage = () => {
   const { user, login } = useAuth();
@@ -74,14 +216,12 @@ const ProfilePage = () => {
     STUDENT: 'Student',
     SENIOR_STUDENT: 'Senior Student',
     ALUMNI: 'Alumni',
-    MENTOR: 'Industry Mentor',
   };
 
   const roleColors = {
     STUDENT: 'bg-blue-500/20 text-blue-300',
     SENIOR_STUDENT: 'bg-purple-500/20 text-purple-300',
     ALUMNI: 'bg-emerald-500/20 text-emerald-300',
-    MENTOR: 'bg-orange-500/20 text-orange-300',
   };
 
   const formatDate = (dateStr) => {
@@ -248,7 +388,7 @@ const ProfilePage = () => {
               </div>
             )}
 
-            {['ALUMNI', 'MENTOR'].includes(user.userRole) && (
+            {['ALUMNI'].includes(user.userRole) && (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 <div>
                   <label className="block text-sm font-bold text-[#9baad6] mb-2">Current Company</label>
@@ -347,6 +487,9 @@ const ProfilePage = () => {
           </div>
         </div>
       </div>
+
+      {/* Danger Zone - Delete Account */}
+      <DangerZone user={user} />
 
       {/* Recent Activity */}
       <div className="bg-[#0c1427]/80 rounded-2xl p-6 border border-white/5">

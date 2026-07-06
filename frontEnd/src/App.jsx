@@ -26,6 +26,7 @@ import SearchResults from './pages/SearchResults';
 import Settings from './pages/Settings';
 import Feedback from './pages/Feedback';
 import OAuth2Callback from './pages/OAuth2Callback';
+import MentorLevelProgress from './pages/MentorLevelProgress';
 import ProtectedRoute from './components/common/ProtectedRoute';
 import Layout from './components/common/Layout';
 import PublicRoute from './components/common/PublicRoute';
@@ -66,6 +67,7 @@ function App() {
           <Route path="/search" element={<ProtectedRoute><SearchResults /></ProtectedRoute>} />
           <Route path="/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
           <Route path="/feedback" element={<ProtectedRoute><Feedback /></ProtectedRoute>} />
+          <Route path="/mentor-level" element={<ProtectedRoute><MentorLevelProgress /></ProtectedRoute>} />
         </Route>
 
         {/* 404 Route */}

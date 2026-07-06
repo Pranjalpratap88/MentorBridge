@@ -28,13 +28,11 @@ const ROLE_LABELS = {
   ANYONE: 'Anyone',
   SENIOR_STUDENT: 'Senior Students',
   ALUMNI: 'Alumni',
-  MENTOR: 'Mentors',
 };
 
 const ROLE_BADGE = {
   SENIOR_STUDENT: 'bg-purple-500/20 text-purple-300',
   ALUMNI: 'bg-emerald-500/20 text-emerald-300',
-  MENTOR: 'bg-orange-500/20 text-orange-300',
   ANYONE: 'bg-blue-500/20 text-blue-300',
 };
 
@@ -52,9 +50,10 @@ const Spinner = () => (
   </div>
 );
 
-const QueryCard = ({ query, onUpvote }) => {
+const QueryCard = ({ query, onUpvote, currentUserId }) => {
   const tags = query.tags ? query.tags.split(',').map((t) => t.trim()).filter(Boolean) : [];
   const [upvoting, setUpvoting] = useState(false);
+  const isOwnQuery = currentUserId && query.studentId === currentUserId;
 
   const handleUpvote = async (e) => {
     e.preventDefault();
@@ -70,26 +69,45 @@ const QueryCard = ({ query, onUpvote }) => {
     CLOSED: { label: 'Closed', cls: 'bg-gray-500/15 text-gray-400 border border-gray-500/20' },
   }[query.status] || { label: query.status, cls: 'bg-blue-500/15 text-blue-300 border border-blue-500/20' };
 
+  // Consistent styling for all queries - no color differentiation on cards
+  const cardClasses = "block bg-white/90 dark:bg-[#0c1427]/80 rounded-2xl border border-gray-200 dark:border-white/5 hover:border-primary/40 dark:hover:border-primary/30 hover:shadow-lg dark:hover:shadow-[0_0_30px_rgba(99,102,241,0.07)] transition-all duration-200 group overflow-hidden relative";
+
+  const titleClasses = "text-gray-900 dark:text-[#dee5ff] font-bold text-[15px] mb-2 group-hover:text-primary transition-colors leading-snug line-clamp-2";
+
+  const contentClasses = "text-gray-700 dark:text-[#9baad6] text-sm leading-relaxed line-clamp-2 mb-4";
+
   return (
     <Link
       to={`/query/${query.id}`}
-      className="block bg-[#0c1427]/80 rounded-2xl border border-white/5 hover:border-primary/30 hover:shadow-[0_0_30px_rgba(99,102,241,0.07)] transition-all duration-200 group overflow-hidden"
+      className={cardClasses}
     >
+      {/* Mine label - only for own queries */}
+      {isOwnQuery && (
+        <div className="absolute top-3 right-3 px-3 py-1 bg-emerald-500 text-white text-[11px] font-bold rounded-lg flex items-center gap-1 shadow-md">
+          <span className="material-symbols-outlined text-xs">person</span>
+          Mine
+        </div>
+      )}
+
       {query.status === 'RESOLVED' && <div className="h-0.5 bg-gradient-to-r from-green-500/60 to-emerald-500/60" />}
-      {query.isPopular && query.status !== 'RESOLVED' && <div className="h-0.5 bg-gradient-to-r from-yellow-500/60 to-orange-500/60" />}
+      {query.isPopular && query.status !== 'RESOLVED' && !isOwnQuery && <div className="h-0.5 bg-gradient-to-r from-yellow-500/60 to-orange-500/60" />}
 
       <div className="p-5">
         <div className="flex items-start gap-3 mb-3">
-          <div className="w-9 h-9 rounded-xl bg-primary/20 flex items-center justify-center text-primary font-bold text-xs flex-shrink-0 overflow-hidden">
+          <div className="w-9 h-9 rounded-xl flex items-center justify-center font-bold text-xs flex-shrink-0 overflow-hidden bg-indigo-100 dark:bg-primary/20 text-indigo-700 dark:text-primary">
             {query.studentProfilePicture
               ? <img src={query.studentProfilePicture} alt={query.studentName} className="w-full h-full object-cover" />
               : getInitials(query.studentName)}
           </div>
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-[#dee5ff] font-semibold text-sm">{query.studentName || 'Anonymous'}</span>
-              <span className="text-[#9baad6]/60 text-xs">·</span>
-              <span className="text-[#9baad6] text-xs">{timeAgo(query.createdAt)}</span>
+              <span className="font-semibold text-sm text-gray-900 dark:text-[#dee5ff]">
+                {query.studentName || 'Anonymous'}
+              </span>
+              <span className="text-xs text-gray-600 dark:text-[#9baad6]/60">·</span>
+              <span className="text-xs text-gray-600 dark:text-[#9baad6]">
+                {timeAgo(query.createdAt)}
+              </span>
               {query.isPopular && (
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-yellow-500/15 text-yellow-300 border border-yellow-500/20">🔥 Trending</span>
               )}
@@ -103,32 +121,38 @@ const QueryCard = ({ query, onUpvote }) => {
           <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold flex-shrink-0 ${sc.cls}`}>{sc.label}</span>
         </div>
 
-        <h3 className="text-[#dee5ff] font-bold text-[15px] mb-2 group-hover:text-primary transition-colors leading-snug line-clamp-2">
+        <h3 className={titleClasses}>
           {query.title}
         </h3>
-        <p className="text-[#9baad6] text-sm leading-relaxed line-clamp-2 mb-4">{query.content}</p>
+        <p className={contentClasses}>{query.content}</p>
 
         {tags.length > 0 && (
           <div className="flex gap-1.5 flex-wrap mb-4">
             {tags.slice(0, 4).map((tag) => (
-              <span key={tag} className="px-2 py-0.5 bg-[#060e1d] text-[#9baad6] rounded-lg text-[10px] font-medium border border-white/5">#{tag}</span>
+              <span key={tag} className="px-2 py-0.5 rounded-lg text-[10px] font-medium border bg-gray-100 dark:bg-[#060e1d] text-gray-700 dark:text-[#9baad6] border-gray-300 dark:border-white/5">
+                #{tag}
+              </span>
             ))}
           </div>
         )}
 
-        <div className="flex items-center gap-4 pt-3 border-t border-white/[0.04]">
+        <div className="flex items-center gap-4 pt-3 border-t border-gray-200 dark:border-white/[0.04]">
           <button onClick={handleUpvote} disabled={upvoting}
-            className={`flex items-center gap-1.5 text-xs font-semibold transition-all hover:scale-105 active:scale-95 ${query.hasUpvoted ? 'text-primary' : 'text-[#9baad6] hover:text-primary'}`}>
+            className={`flex items-center gap-1.5 text-xs font-semibold transition-all hover:scale-105 active:scale-95 ${
+              query.hasUpvoted 
+                ? 'text-primary' 
+                : 'text-gray-600 dark:text-[#9baad6] hover:text-primary'
+            }`}>
             <span className="material-symbols-outlined text-base" style={{ fontVariationSettings: query.hasUpvoted ? "'FILL' 1" : "'FILL' 0" }}>thumb_up</span>
             {query.upvoteCount > 0 && <span>{query.upvoteCount}</span>}
             <span className="text-[10px]">{query.hasUpvoted ? 'Helpful' : 'Helpful?'}</span>
           </button>
-          <span className="flex items-center gap-1.5 text-[#9baad6] text-xs">
+          <span className="flex items-center gap-1.5 text-xs text-gray-600 dark:text-[#9baad6]">
             <span className="material-symbols-outlined text-base">chat_bubble_outline</span>
             <span>{query.responseCount ?? 0} {query.responseCount === 1 ? 'answer' : 'answers'}</span>
           </span>
           {query.assignedToName && (
-            <span className="flex items-center gap-1 text-[#9baad6] text-xs ml-auto">
+            <span className="flex items-center gap-1 text-xs ml-auto text-gray-600 dark:text-[#9baad6]">
               <span className="material-symbols-outlined text-sm">person</span>
               <span className="truncate max-w-[100px]">{query.assignedToName}</span>
             </span>
@@ -146,13 +170,11 @@ const MAX_RECIPIENTS = 15;
 const ROLE_OPTIONS = [
   { value: 'SENIOR_STUDENT', label: 'Senior Students', icon: 'trending_up', color: 'text-purple-400', activeCls: 'border-purple-500/60 bg-purple-500/10 text-purple-300' },
   { value: 'ALUMNI',         label: 'Alumni',          icon: 'school',       color: 'text-emerald-400', activeCls: 'border-emerald-500/60 bg-emerald-500/10 text-emerald-300' },
-  { value: 'MENTOR',         label: 'Mentors',         icon: 'star',         color: 'text-orange-400',  activeCls: 'border-orange-500/60 bg-orange-500/10 text-orange-300' },
 ];
 
 const ROLE_BADGE_STYLE = {
   SENIOR_STUDENT: 'bg-purple-500/20 text-purple-300',
   ALUMNI:         'bg-emerald-500/20 text-emerald-300',
-  MENTOR:         'bg-orange-500/20 text-orange-300',
 };
 
 const PostQueryModal = ({ onClose, onSuccess }) => {
@@ -464,28 +486,28 @@ const QueryFeed = () => {
   const [showPostModal, setShowPostModal] = useState(false);
   const [successMsg, setSuccessMsg] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
+  const [isSearching, setIsSearching] = useState(false);
 
   const fetchQueries = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
       let res;
+      // Use college-based queries for main feed
       if (activeTag) {
         res = await queryService.getQueriesByTag(activeTag);
       } else if (activeTab === 'popular') {
-        res = await queryService.getPopularQueries();
+        res = await queryService.getPopularCollegeQueries(); // College-scoped popular
       } else if (activeTab === 'mine') {
         res = await queryService.getMyQueries();
       } else if (activeTab === 'unresolved') {
-        res = await queryService.getUnresolvedQueries();
+        res = await queryService.getCollegeQueriesByStatus('OPEN'); // College-scoped unresolved
       } else if (activeTab === 'alumni') {
         res = await queryService.getQueriesForRole('ALUMNI');
       } else if (activeTab === 'senior') {
         res = await queryService.getQueriesForRole('SENIOR_STUDENT');
-      } else if (activeTab === 'mentor') {
-        res = await queryService.getQueriesForRole('MENTOR');
       } else {
-        res = await queryService.getAllQueries();
+        res = await queryService.getCollegeQueries(); // PRIMARY: College-scoped feed
       }
       const data = res.data || [];
       setQueries(data);
@@ -501,7 +523,41 @@ const QueryFeed = () => {
     }
   }, [activeTab, activeTag]);
 
-  useEffect(() => { fetchQueries(); }, [fetchQueries]);
+  // Debounced search function
+  const performSearch = useCallback(async (keyword) => {
+    if (!keyword.trim()) {
+      fetchQueries();
+      return;
+    }
+    
+    setIsSearching(true);
+    setError('');
+    try {
+      const res = await queryService.searchCollegeQueries(keyword);
+      setQueries(res.data || []);
+    } catch (err) {
+      setError(err.message || 'Search failed.');
+    } finally {
+      setIsSearching(false);
+    }
+  }, [fetchQueries]);
+
+  // Debounce search input
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if (searchQuery) {
+        performSearch(searchQuery);
+      }
+    }, 500); // 500ms debounce
+    
+    return () => clearTimeout(timer);
+  }, [searchQuery, performSearch]);
+
+  useEffect(() => { 
+    if (!searchQuery) {
+      fetchQueries(); 
+    }
+  }, [fetchQueries, searchQuery]);
 
   const handleUpvote = async (queryId) => {
     try {
@@ -517,25 +573,16 @@ const QueryFeed = () => {
     fetchQueries();
   };
 
-  // Client-side search filter
-  const filteredQueries = searchQuery.trim()
-    ? queries.filter(q => {
-        const s = searchQuery.toLowerCase();
-        return q.title?.toLowerCase().includes(s) ||
-               q.content?.toLowerCase().includes(s) ||
-               q.tags?.toLowerCase().includes(s) ||
-               q.studentName?.toLowerCase().includes(s);
-      })
-    : queries;
+  // When search is active, show search results directly (no client-side filtering)
+  const filteredQueries = searchQuery.trim() ? queries : queries;
 
   const TABS = [
-    { value: 'all',       label: 'All',        icon: 'dynamic_feed' },
+    { value: 'all',       label: 'My College',  icon: 'school' },
     { value: 'popular',   label: 'Trending',   icon: 'local_fire_department' },
     { value: 'unresolved',label: 'Unanswered', icon: 'help_outline' },
     { value: 'mine',      label: 'Mine',       icon: 'person' },
-    { value: 'alumni',    label: 'Alumni',     icon: 'school' },
+    { value: 'alumni',    label: 'Alumni',     icon: 'workspace_premium' },
     { value: 'senior',    label: 'Seniors',    icon: 'trending_up' },
-    { value: 'mentor',    label: 'Mentors',    icon: 'star' },
   ];
 
   const emptyConfig = {
@@ -677,7 +724,7 @@ const QueryFeed = () => {
         ) : (
           <div className="space-y-3">
             {filteredQueries.map((query) => (
-              <QueryCard key={query.id} query={query} onUpvote={handleUpvote} />
+              <QueryCard key={query.id} query={query} onUpvote={handleUpvote} currentUserId={user?.id} />
             ))}
           </div>
         )}

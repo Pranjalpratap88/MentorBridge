@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
-import userService from '../services/userService';
+import adminService from '../services/adminService';
 import feedbackService from '../services/feedbackService';
 import queryService from '../services/queryService';
 
@@ -28,7 +28,7 @@ const ROLE_BADGE = {
   STUDENT: 'bg-blue-500/20 text-blue-300',
   SENIOR_STUDENT: 'bg-purple-500/20 text-purple-300',
   ALUMNI: 'bg-emerald-500/20 text-emerald-300',
-  MENTOR: 'bg-orange-500/20 text-orange-300',
+  ADMIN: 'bg-red-500/20 text-red-300',
 };
 
 const CATEGORY_BADGE = {
@@ -80,7 +80,7 @@ const OverviewTab = () => {
   useEffect(() => {
     const load = async () => {
       try {
-        const res = await userService.getAdminStats();
+        const res = await adminService.getStatistics();
         setStats(res.data);
       } catch { /* ignore */ }
       finally { setLoading(false); }
@@ -90,18 +90,22 @@ const OverviewTab = () => {
 
   if (loading) return <Spinner />;
 
+  // Extract user counts by role from statistics
+  const usersByRole = stats?.usersByRole || {};
+
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard label="Total Users" value={stats?.totalUsers} icon="group" />
-        <StatCard label="Students" value={stats?.totalStudents} icon="school" color="text-blue-400" bg="bg-blue-500/10" />
-        <StatCard label="Alumni" value={stats?.totalAlumni} icon="workspace_premium" color="text-emerald-400" bg="bg-emerald-500/10" />
-        <StatCard label="Mentors" value={stats?.totalMentors} icon="star" color="text-orange-400" bg="bg-orange-500/10" />
+        <StatCard label="Verified" value={stats?.verifiedUsers} icon="verified_user" color="text-green-400" bg="bg-green-500/10" />
+        <StatCard label="Unverified" value={stats?.unverifiedUsers} icon="pending" color="text-yellow-400" bg="bg-yellow-500/10" />
+        <StatCard label="Locked" value={stats?.lockedUsers} icon="lock" color="text-red-400" bg="bg-red-500/10" />
       </div>
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <StatCard label="Total Queries" value={stats?.totalQueries} icon="forum" color="text-purple-400" bg="bg-purple-500/10" />
-        <StatCard label="Open Queries" value={stats?.openQueries} icon="help_outline" color="text-yellow-400" bg="bg-yellow-500/10" />
-        <StatCard label="Resolved" value={stats?.resolvedQueries} icon="check_circle" color="text-green-400" bg="bg-green-500/10" />
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <StatCard label="Students" value={usersByRole.students} icon="school" color="text-blue-400" bg="bg-blue-500/10" />
+        <StatCard label="Seniors" value={usersByRole.seniorStudents} icon="trending_up" color="text-purple-400" bg="bg-purple-500/10" />
+        <StatCard label="Alumni" value={usersByRole.alumni} icon="workspace_premium" color="text-emerald-400" bg="bg-emerald-500/10" />
+        <StatCard label="Admins" value={usersByRole.admins} icon="admin_panel_settings" color="text-red-400" bg="bg-red-500/10" />
       </div>
     </div>
   );
@@ -119,7 +123,7 @@ const UsersTab = () => {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await userService.getAllUsers();
+      const res = await adminService.getAllUsers();
       setUsers(res.data || []);
     } catch { /* ignore */ }
     finally { setLoading(false); }
@@ -130,8 +134,13 @@ const UsersTab = () => {
   const handleToggleLock = async (id) => {
     setActionLoading(id + '-lock');
     try {
-      const res = await userService.toggleUserLock(id);
-      setUsers(prev => prev.map(u => u.id === id ? res.data : u));
+      const user = users.find(u => u.id === id);
+      if (user?.accountLocked) {
+        await adminService.unlockAccount(id);
+      } else {
+        await adminService.lockAccount(id);
+      }
+      await load(); // Reload users
     } catch { /* ignore */ }
     finally { setActionLoading(null); }
   };
@@ -139,8 +148,14 @@ const UsersTab = () => {
   const handleToggleEnable = async (id) => {
     setActionLoading(id + '-enable');
     try {
-      const res = await userService.toggleUserEnable(id);
-      setUsers(prev => prev.map(u => u.id === id ? res.data : u));
+      const user = users.find(u => u.id === id);
+      if (user?.emailVerified) {
+        // No disable endpoint, this would require backend support
+        alert('Email verification cannot be revoked. Use lock/unlock instead.');
+      } else {
+        await adminService.verifyUserEmail(id);
+      }
+      await load(); // Reload users
     } catch { /* ignore */ }
     finally { setActionLoading(null); }
   };
@@ -153,7 +168,7 @@ const UsersTab = () => {
     return matchRole && matchSearch;
   });
 
-  const ROLES = ['ALL', 'STUDENT', 'SENIOR_STUDENT', 'ALUMNI', 'MENTOR'];
+  const ROLES = ['ALL', 'STUDENT', 'SENIOR_STUDENT', 'ALUMNI', 'ADMIN'];
 
   return (
     <div className="space-y-4">

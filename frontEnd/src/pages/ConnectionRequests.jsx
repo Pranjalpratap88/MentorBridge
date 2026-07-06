@@ -7,14 +7,12 @@ const ROLE_STYLES = {
   STUDENT: 'bg-blue-500/20 text-blue-300',
   SENIOR_STUDENT: 'bg-purple-500/20 text-purple-300',
   ALUMNI: 'bg-emerald-500/20 text-emerald-300',
-  MENTOR: 'bg-orange-500/20 text-orange-300',
 };
 
 const ROLE_LABELS = {
   STUDENT: 'Student',
   SENIOR_STUDENT: 'Senior Student',
   ALUMNI: 'Alumni',
-  MENTOR: 'Mentor',
 };
 
 function RoleBadge({ role }) {

@@ -1,8 +1,10 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Mail, Lock, ArrowRight, Eye, EyeOff, AlertCircle, CheckCircle, User, ArrowLeft } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import api from '../services/api';
+import collegeService from '../services/collegeService';
+import SearchableCollegeDropdown from '../components/SearchableCollegeDropdown';
 
 const Register = () => {
   const navigate = useNavigate();
@@ -17,12 +19,32 @@ const Register = () => {
 
   const [formData, setFormData] = useState({
     fullName: '', username: '', email: '', password: '', confirmPassword: '',
-    userRole: '', college: '', graduationYear: '', currentCompany: '',
+    userRole: '', state: '', college: '', graduationYear: '', currentCompany: '',
     currentPosition: '', workExperience: '',
   });
 
+  const [states, setStates] = useState([]);
+  const [loadingStates, setLoadingStates] = useState(false);
+
   const currentYear = new Date().getFullYear();
   const years = Array.from({ length: 10 }, (_, i) => currentYear - 5 + i);
+
+  // Load states on component mount
+  useEffect(() => {
+    loadStates();
+  }, []);
+
+  const loadStates = async () => {
+    try {
+      setLoadingStates(true);
+      const statesList = await collegeService.getStates();
+      setStates(statesList);
+    } catch (error) {
+      console.error('Error loading states:', error);
+    } finally {
+      setLoadingStates(false);
+    }
+  };
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -45,6 +67,7 @@ const Register = () => {
     if (!formData.userRole) return 'Please select your role';
     const role = formData.userRole;
     if (['STUDENT', 'SENIOR_STUDENT', 'ALUMNI'].includes(role)) {
+      if (!formData.state) return 'Please select your state';
       if (!formData.college.trim()) return 'College name is required';
       if (!formData.graduationYear) return 'Graduation year is required';
       const gradYear = parseInt(formData.graduationYear);
@@ -53,13 +76,9 @@ const Register = () => {
         return 'Senior students must be graduating this year or next year';
       if (role === 'ALUMNI' && gradYear >= currentYear) return 'Alumni must have graduated in the past';
     }
-    if (['ALUMNI', 'MENTOR'].includes(role)) {
+    if (['ALUMNI'].includes(role)) {
       if (!formData.currentCompany.trim()) return 'Current company is required';
       if (!formData.currentPosition.trim()) return 'Current position is required';
-      if (role === 'MENTOR') {
-        if (!formData.workExperience) return 'Work experience is required';
-        if (parseInt(formData.workExperience) < 2) return 'Mentors must have at least 2 years of experience';
-      }
     }
     return null;
   };
@@ -305,12 +324,11 @@ const Register = () => {
               <form onSubmit={handleSubmit} className="space-y-2.5">
                 <div>
                   <label className={labelCls}>Select Your Role</label>
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-3 gap-2">
                     {[
                       { value: 'STUDENT', label: 'Student' },
                       { value: 'SENIOR_STUDENT', label: 'Senior Student' },
                       { value: 'ALUMNI', label: 'Alumni' },
-                      { value: 'MENTOR', label: 'Mentor' },
                     ].map((role) => (
                       <label key={role.value}
                         className={`p-2.5 border rounded-lg cursor-pointer transition-all text-center text-xs font-medium ${
@@ -329,9 +347,29 @@ const Register = () => {
                 {['STUDENT', 'SENIOR_STUDENT', 'ALUMNI'].includes(formData.userRole) && (
                   <>
                     <div>
+                      <label className={labelCls}>State</label>
+                      <select 
+                        name="state" 
+                        value={formData.state} 
+                        onChange={handleChange} 
+                        className={inputCls}
+                        disabled={loadingStates}
+                      >
+                        <option value="">Select State</option>
+                        {states.map(state => (
+                          <option key={state} value={state}>{state}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
                       <label className={labelCls}>College/University</label>
-                      <input type="text" name="college" value={formData.college} onChange={handleChange}
-                        className={inputCls} placeholder="University Name" />
+                      <SearchableCollegeDropdown
+                        value={formData.college}
+                        onChange={(collegeName) => setFormData(prev => ({ ...prev, college: collegeName }))}
+                        state={formData.state}
+                        placeholder="Search and select your college..."
+                        required={true}
+                      />
                     </div>
                     <div>
                       <label className={labelCls}>Graduation Year</label>
@@ -343,7 +381,7 @@ const Register = () => {
                   </>
                 )}
 
-                {['ALUMNI', 'MENTOR'].includes(formData.userRole) && (
+                {formData.userRole === 'ALUMNI' && (
                   <>
                     <div>
                       <label className={labelCls}>Current Company</label>
@@ -356,14 +394,6 @@ const Register = () => {
                         className={inputCls} placeholder="Job Title" />
                     </div>
                   </>
-                )}
-
-                {formData.userRole === 'MENTOR' && (
-                  <div>
-                    <label className={labelCls}>Work Experience (years)</label>
-                    <input type="number" name="workExperience" value={formData.workExperience} onChange={handleChange}
-                      min="0" className={inputCls} placeholder="e.g. 5" />
-                  </div>
                 )}
 
                 <div className="flex gap-2 pt-1">

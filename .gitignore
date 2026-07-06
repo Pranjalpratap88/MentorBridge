@@ -1,36 +1,188 @@
-# ── Java / Maven ──────────────────────────────────────────────────────────────
+# ══════════════════════════════════════════════════════════════════════════════
+# MentorBridge .gitignore
+# ══════════════════════════════════════════════════════════════════════════════
+
+# ── Java / Maven / Spring Boot ────────────────────────────────────────────────
 backEnd/target/
 backEnd/*.class
 backEnd/*.jar
 backEnd/*.war
+backEnd/*.ear
+backEnd/.mvn/
+backEnd/mvnw
+backEnd/mvnw.cmd
 
-# ── Spring Boot secrets ────────────────────────────────────────────────────────
+# ── Spring Boot Sensitive Files ───────────────────────────────────────────────
+# IMPORTANT: Contains database credentials, JWT secrets, email passwords
 backEnd/src/main/resources/application.properties
+backEnd/src/main/resources/application-*.properties
+backEnd/src/main/resources/application.yml
+backEnd/src/main/resources/application-*.yml
 
+# ── Uploaded Files (User Generated Content) ───────────────────────────────────
+backEnd/uploads/
+backEnd/uploads/**/*
+
+# ── Test & Development SQL Scripts ────────────────────────────────────────────
+backEnd/create_test_user.sql
+backEnd/create_mentor_test_users.sql
+backEnd/*_test*.sql
 
 # ── Node / Frontend ────────────────────────────────────────────────────────────
 frontEnd/node_modules/
 frontEnd/dist/
 frontEnd/dist-ssr/
+frontEnd/build/
+frontEnd/.vite/
+frontEnd/.vite-temp/
+
+# ── Environment Variables ──────────────────────────────────────────────────────
+.env
+.env.local
+.env.development
+.env.test
+.env.production
+.env.*.local
 frontEnd/.env
 frontEnd/.env.local
 frontEnd/.env.*.local
 
 # ── Logs ───────────────────────────────────────────────────────────────────────
 *.log
+*.log.*
+logs/
+*.log.gz
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+lerna-debug.log*
+pnpm-debug.log*
 frontEnd/error.log
 
-# ── OS / Editor ────────────────────────────────────────────────────────────────
+# ── OS Generated Files ─────────────────────────────────────────────────────────
 .DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
 Thumbs.db
+Thumbs.db:encryptable
+Desktop.ini
+
+# ── IDE / Editor ───────────────────────────────────────────────────────────────
+# IntelliJ IDEA
 .idea/
+*.iws
+*.iml
+*.ipr
+out/
+
+# Eclipse
+.project
+.classpath
+.settings/
+.metadata/
+
+# NetBeans
+nbproject/
+nbbuild/
+nbdist/
+.nb-gradle/
+
+# VS Code
 .vscode/*
 !.vscode/extensions.json
+!.vscode/settings.json
+.history/
+
+# Sublime Text
+*.sublime-workspace
+*.sublime-project
+
+# Visual Studio
 *.suo
+*.user
+*.userosscache
+*.sln.docstates
 *.ntvs*
 *.njsproj
 *.sln
 *.sw?
+
+# ── Temporary Files ────────────────────────────────────────────────────────────
+*.tmp
+*.temp
+*.swp
+*.swo
+*~
+.cache/
+.temp/
+tmp/
+
+# ── Package Manager Lock Files (Optional - Keep or Remove) ────────────────────
+# Uncomment if you want to regenerate package-lock.json on each machine
+# frontEnd/package-lock.json
+# frontEnd/yarn.lock
+# frontEnd/pnpm-lock.yaml
+
+# ── Database Files ─────────────────────────────────────────────────────────────
+*.db
+*.sqlite
+*.sqlite3
+
+# ── Backup Files ───────────────────────────────────────────────────────────────
+*.bak
+*.backup
+*.old
+*~
+
+# ── Build & Compile Artifacts ──────────────────────────────────────────────────
+*.com
+*.dll
+*.exe
+*.o
+*.so
+*.dylib
+
+# ── Coverage & Test Reports ────────────────────────────────────────────────────
+coverage/
+*.lcov
+.nyc_output/
+test-results/
+junit.xml
+
+# ── Documentation (Generated) ──────────────────────────────────────────────────
+# Keep manually written docs, ignore generated ones
+# docs/_build/
+# docs/.doctrees/
+
+# ── GitHub Specific ────────────────────────────────────────────────────────────
+.github/modernize/
+.github/workflows/cache/
+
+# ── Datasets (Large Files) ─────────────────────────────────────────────────────
+# Keep datasets folder structure but ignore large data files if needed
+# Uncomment if datasets are too large for GitHub
+# datasets/data/*.json
+# datasets/data/*.csv
+
+# ── Security & Secrets ─────────────────────────────────────────────────────────
+*.pem
+*.key
+*.cert
+*.crt
+secrets/
+.secrets/
+credentials.json
+
+# ── Cloud & Deployment ─────────────────────────────────────────────────────────
+.elasticbeanstalk/
+.vercel
+.netlify
+.firebase/
+.gcloud/
+
+# ══════════════════════════════════════════════════════════════════════════════
+# END OF .gitignore
+# ══════════════════════════════════════════════════════════════════════════════

@@ -53,8 +53,19 @@ public class User {
     @Enumerated(EnumType.STRING)
     private Set<Role> roles; // System roles (ADMIN, USER, etc.)
 
+    // Reputation system (DEPRECATED - kept for backward compatibility, will be removed in future)
     @Builder.Default
     private Integer reputationPoints = 0;
+    
+    // Mentor Level System (Phase 2) - Only for SENIOR_STUDENT and ALUMNI
+    @Builder.Default
+    private Integer mentorPoints = 0; // Current mentor points
+    
+    @Builder.Default
+    private Integer mentorLevel = 1; // Current mentor level (1-15)
+    
+    private LocalDateTime lastActiveDate; // For daily active bonus tracking
+    
     private String profilePicture;
     private String bio;
     private String oauthProvider; // "google", "github", or null for local

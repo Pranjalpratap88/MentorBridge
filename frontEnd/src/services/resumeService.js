@@ -37,7 +37,7 @@ const resumeService = {
   restore: (id) => api.put(`/resumes/${id}/restore`),
   delete: (id) => api.delete(`/resumes/${id}`),
 
-  // Browse resumes open for review (for seniors/alumni/mentors)
+  // Browse resumes open for review (for seniors/alumni)
   getOpenForReview: () => api.get('/resumes/open-for-review'),
 
   // Submit a review

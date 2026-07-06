@@ -1,22 +1,42 @@
 import api from './api';
 
 const queryService = {
-  // Get all queries (public feed)
+  // ═══════════════════════════════════════════════════════════════
+  // COLLEGE-BASED QUERIES (Primary - Use these for main feed)
+  // ═══════════════════════════════════════════════════════════════
+  
+  // Get all queries from user's college (PRIMARY FEED)
+  getCollegeQueries: () => api.get('/queries/college'),
+
+  // Search queries within college by keyword
+  searchCollegeQueries: (keyword) => api.get(`/queries/college/search?q=${encodeURIComponent(keyword)}`),
+
+  // Get popular queries from user's college
+  getPopularCollegeQueries: () => api.get('/queries/college/popular'),
+
+  // Get college queries by status (OPEN, RESOLVED, CLOSED)
+  getCollegeQueriesByStatus: (status) => api.get(`/queries/college/status/${status}`),
+
+  // ═══════════════════════════════════════════════════════════════
+  // ADMIN/GLOBAL METHODS (Admin only)
+  // ═══════════════════════════════════════════════════════════════
+  
+  // Get all queries (admin only - global view)
   getAllQueries: () => api.get('/queries'),
 
-  // Get popular/community queries (asked 10+ times)
+  // Get popular/community queries (admin only - global view)
   getPopularQueries: () => api.get('/queries/popular'),
 
-  // Get queries by tag
+  // Get queries by tag (legacy)
   getQueriesByTag: (tag) => api.get(`/queries/tag/${encodeURIComponent(tag)}`),
 
-  // Get a single query with responses
+  // Get a single query with responses (now requires auth, college-verified)
   getQueryById: (id) => api.get(`/queries/${id}`),
 
   // Get current user's queries
   getMyQueries: () => api.get('/queries/my'),
 
-  // Get queries assigned to current user (for seniors/alumni/mentors)
+  // Get queries assigned to current user (for seniors/alumni)
   getAssignedQueries: () => api.get('/queries/assigned'),
 
   // Get queries targeted at a specific role

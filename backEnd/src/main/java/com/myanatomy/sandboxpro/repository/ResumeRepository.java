@@ -19,7 +19,7 @@ public interface ResumeRepository extends JpaRepository<Resume, Long> {
     @Query("SELECT r FROM Resume r WHERE r.reviewRequestOpen = true AND r.status = 'ACTIVE' AND r.visibleToRoles LIKE %:role%")
     List<Resume> findOpenForReviewByRole(@Param("role") String role);
 
-    // Find all resumes open for review (for seniors/alumni/mentors to browse)
+    // Find all resumes open for review (for seniors/alumni to browse)
     @Query("SELECT r FROM Resume r WHERE r.reviewRequestOpen = true AND r.status = 'ACTIVE' ORDER BY r.uploadedAt DESC")
     List<Resume> findAllOpenForReview();
 }

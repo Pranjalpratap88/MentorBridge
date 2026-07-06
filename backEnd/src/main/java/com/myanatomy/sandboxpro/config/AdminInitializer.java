@@ -34,38 +34,61 @@ public class AdminInitializer implements CommandLineRunner {
                     .emailVerified(true)
                     .accountEnabled(true)
                     .accountLocked(false)
-                    .bio("System Administrator")
+                    .bio("System Administrator with full access")
                     .reputationPoints(0)
                     .build();
             userRepository.save(admin);
             log.info("==============================================");
-            log.info("Admin user created successfully!");
+            log.info("✅ Admin user created successfully!");
             log.info("Username: admin");
             log.info("Password: Admin@123");
             log.info("Email: admin@mentorbridge.com");
             log.info("==============================================");
         } else {
-            // Fix any existing admin that was created with wrong role/points
+            // Update existing admin to ensure correct credentials
             userRepository.findByUsername("admin").ifPresent(admin -> {
-                boolean dirty = false;
+                boolean updated = false;
+                
+                // Update password to Admin@123
+                String newPassword = passwordEncoder.encode("Admin@123");
+                if (!passwordEncoder.matches("Admin@123", admin.getPassword())) {
+                    admin.setPassword(newPassword);
+                    updated = true;
+                    log.info("Admin password updated to: Admin@123");
+                }
+                
+                // Ensure correct role and status
                 if (admin.getUserRole() != UserRole.ADMIN) {
                     admin.setUserRole(UserRole.ADMIN);
-                    dirty = true;
-                }
-                if (admin.getReputationPoints() != null && admin.getReputationPoints() != 0) {
-                    admin.setReputationPoints(0);
-                    dirty = true;
+                    updated = true;
                 }
                 if (!admin.getRoles().contains(Role.ADMIN)) {
                     admin.setRoles(Set.of(Role.ADMIN));
-                    dirty = true;
+                    updated = true;
                 }
-                if (dirty) {
+                if (admin.getReputationPoints() != null && admin.getReputationPoints() != 0) {
+                    admin.setReputationPoints(0);
+                    updated = true;
+                }
+                if (!Boolean.TRUE.equals(admin.getEmailVerified())) {
+                    admin.setEmailVerified(true);
+                    updated = true;
+                }
+                if (!Boolean.TRUE.equals(admin.getAccountEnabled())) {
+                    admin.setAccountEnabled(true);
+                    updated = true;
+                }
+                
+                if (updated) {
                     userRepository.save(admin);
-                    log.info("Admin user corrected: userRole=ADMIN, reputationPoints=0");
-                } else {
-                    log.info("Admin user already correct. Skipping.");
+                    log.info("✅ Admin account updated successfully");
                 }
+                
+                log.info("==============================================");
+                log.info("Admin Credentials:");
+                log.info("Username: admin");
+                log.info("Password: Admin@123");
+                log.info("==============================================");
             });
         }
     }

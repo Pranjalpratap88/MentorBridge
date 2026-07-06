@@ -37,6 +37,54 @@ public class QueryController {
         return ResponseEntity.ok(ApiResponse.success("Queries fetched successfully", queries));
     }
 
+    // ═══════════════════════════════════════════════════════════════
+    // COLLEGE-BASED ENDPOINTS (Primary - Microservice Pattern)
+    // ═══════════════════════════════════════════════════════════════
+
+    @GetMapping("/college")
+    public ResponseEntity<ApiResponse<List<QueryDto>>> getCollegeQueries(Authentication authentication) {
+        try {
+            List<QueryDto> queries = queryService.getCollegeQueries(authentication.getName());
+            return ResponseEntity.ok(ApiResponse.success("College queries fetched successfully", queries));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));
+        }
+    }
+
+    @GetMapping("/college/search")
+    public ResponseEntity<ApiResponse<List<QueryDto>>> searchCollegeQueries(
+            @RequestParam String q,
+            Authentication authentication) {
+        try {
+            List<QueryDto> queries = queryService.searchCollegeQueries(authentication.getName(), q);
+            return ResponseEntity.ok(ApiResponse.success("Search results fetched successfully", queries));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));
+        }
+    }
+
+    @GetMapping("/college/popular")
+    public ResponseEntity<ApiResponse<List<QueryDto>>> getPopularCollegeQueries(Authentication authentication) {
+        try {
+            List<QueryDto> queries = queryService.getPopularCollegeQueries(authentication.getName());
+            return ResponseEntity.ok(ApiResponse.success("Popular college queries fetched successfully", queries));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));
+        }
+    }
+
+    @GetMapping("/college/status/{status}")
+    public ResponseEntity<ApiResponse<List<QueryDto>>> getCollegeQueriesByStatus(
+            @PathVariable String status,
+            Authentication authentication) {
+        try {
+            List<QueryDto> queries = queryService.getCollegeQueriesByStatus(authentication.getName(), status);
+            return ResponseEntity.ok(ApiResponse.success("College queries by status fetched successfully", queries));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));
+        }
+    }
+
     @GetMapping("/popular")
     public ResponseEntity<ApiResponse<List<QueryDto>>> getPopularQueries() {
         List<QueryDto> queries = queryService.getPopularQueries();
@@ -50,9 +98,11 @@ public class QueryController {
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<ApiResponse<QueryDto>> getQueryById(@PathVariable Long id) {
+    public ResponseEntity<ApiResponse<QueryDto>> getQueryById(
+            @PathVariable Long id,
+            Authentication authentication) {
         try {
-            QueryDto query = queryService.getQueryById(id);
+            QueryDto query = queryService.getQueryById(id, authentication.getName());
             return ResponseEntity.ok(ApiResponse.success("Query fetched successfully", query));
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));

@@ -40,9 +40,9 @@ public class Resume {
     private ResumeStatus status = ResumeStatus.ACTIVE;
 
     // Visibility: who can see this resume for review
-    // Stored as comma-separated roles: SENIOR_STUDENT,ALUMNI,MENTOR or PRIVATE
+    // Stored as comma-separated roles: SENIOR_STUDENT,ALUMNI or PRIVATE
     @Builder.Default
-    private String visibleToRoles = "ALUMNI,MENTOR"; // default: alumni + mentors
+    private String visibleToRoles = "ALUMNI"; // default: alumni only
 
     // Specific users allowed to review (comma-separated user IDs, optional)
     private String visibleToUserIds;

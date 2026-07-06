@@ -24,6 +24,11 @@ public class Query {
 
     private String tags;
 
+    // College field - auto-populated from student's college
+    // Used for filtering queries by college community
+    @Column(nullable = false)
+    private String college;
+
     @Enumerated(EnumType.STRING)
     @Builder.Default
     private QueryStatus status = QueryStatus.OPEN;
@@ -32,12 +37,12 @@ public class Query {
     @JoinColumn(name = "user_id", nullable = false)
     private User student;
 
-    // Who the query is directed to (optional - null means broadcast to all)
+    // Who the query is directed to (optional - null means broadcast to all in college)
     @ManyToOne
     @JoinColumn(name = "assigned_to_id")
     private User assignedTo;
 
-    // Target role filter: SENIOR_STUDENT, ALUMNI, MENTOR, or null for all
+    // Target role filter: SENIOR_STUDENT, ALUMNI, or null for all
     @Enumerated(EnumType.STRING)
     private UserRole targetRole;
 
@@ -64,9 +69,8 @@ public class Query {
     @Builder.Default
     private Boolean satisfiedWithCommunityAnswer = false;
 
-    // True = private query (only visible to the assigned user and the sender)
-    @Builder.Default
-    private Boolean isPrivate = false;
+    // All queries are now public within the college community
+    // Removed isPrivate field - queries are visible to same college users
 
     @Builder.Default
     private LocalDateTime createdAt = LocalDateTime.now();

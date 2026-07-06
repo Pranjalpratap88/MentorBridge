@@ -10,10 +10,10 @@ const userService = {
   // Get leaderboard (all users sorted by reputation)
   getLeaderboard: () => api.get('/users/leaderboard'),
 
-  // Get users by role (STUDENT, SENIOR_STUDENT, ALUMNI, MENTOR)
+  // Get users by role (STUDENT, SENIOR_STUDENT, ALUMNI)
   getUsersByRole: (role) => api.get(`/users/role/${role}`),
 
-  // Get network users (seniors, alumni, mentors) for the current user
+  // Get network users (seniors, alumni) for the current user
   getNetworkUsers: () => api.get('/users/network'),
 
   // Search experts for private query targeting
@@ -28,6 +28,9 @@ const userService = {
 
   // Get dashboard stats for current user
   getDashboardStats: () => api.get('/users/dashboard-stats'),
+
+  // Self-delete account (user can delete their own account)
+  deleteOwnAccount: () => api.delete('/users/account/delete'),
 
   // Admin-only
   getAllUsers: () => api.get('/users/admin/all'),

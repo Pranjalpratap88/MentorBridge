@@ -20,6 +20,7 @@ public class QueryDto {
     private String title;
     private String content;
     private String tags;
+    private String college; // College where the query is visible
     private QueryStatus status;
     private Long studentId;
     private String studentName;
@@ -44,7 +45,7 @@ public class QueryDto {
     private Integer upvoteCount;
     private Boolean hasUpvoted;
     private Boolean satisfiedWithCommunityAnswer;
-    private Boolean isPrivate;
+    // Removed isPrivate - all queries are public within college
     private LocalDateTime createdAt;
     private List<ResponseDto> responses;
     private Integer responseCount;

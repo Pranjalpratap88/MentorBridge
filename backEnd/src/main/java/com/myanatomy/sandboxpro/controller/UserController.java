@@ -171,5 +171,17 @@ public class UserController {
             return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));
         }
     }
+
+    // ── Self Account Management ───────────────────────────────────────────────
+
+    @DeleteMapping("/account/delete")
+    public ResponseEntity<ApiResponse<Void>> deleteOwnAccount(Authentication authentication) {
+        try {
+            userService.deleteOwnAccount(authentication.getName());
+            return ResponseEntity.ok(ApiResponse.success("Account deleted successfully", null));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));
+        }
+    }
 }
 // need to implement chat feature 

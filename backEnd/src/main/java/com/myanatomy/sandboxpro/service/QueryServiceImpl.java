@@ -36,11 +36,20 @@ public class QueryServiceImpl implements QueryService {
     @Autowired
     private NotificationService notificationService;
 
+    @Autowired
+    private MentorLevelService mentorLevelService;
+
     @Override
     @Transactional
     public QueryDto createQuery(QueryDto queryDto, String username) {
         User student = userRepository.findByUsername(username)
                 .orElseThrow(() -> new RuntimeException("User not found"));
+
+        // Auto-populate college from student
+        String studentCollege = student.getCollege();
+        if (studentCollege == null || studentCollege.isBlank()) {
+            throw new AppException("Student must have a college assigned to create queries");
+        }
 
         // Resolve targetRoles: frontend sends targetRoleList (List<String>)
         // Store as comma-separated string in targetRoles column
@@ -56,12 +65,12 @@ public class QueryServiceImpl implements QueryService {
                 .content(queryDto.getContent())
                 .tags(queryDto.getTags())
                 .student(student)
+                .college(studentCollege) // Auto-set from student's college
                 .status(QueryStatus.OPEN)
                 .targetRole(queryDto.getTargetRole())
                 .targetRoles(resolvedTargetRoles)
                 .popularCount(1)
                 .isPopular(false)
-                .isPrivate(Boolean.TRUE.equals(queryDto.getIsPrivate()))
                 .satisfiedWithCommunityAnswer(false);
 
         // Single assignedToId (legacy) takes priority; otherwise use first of assignedToIds
@@ -77,8 +86,8 @@ public class QueryServiceImpl implements QueryService {
 
         Query query = builder.build();
 
-        // Popularity check
-        if (!Boolean.TRUE.equals(query.getIsPrivate()) && queryDto.getTags() != null && !queryDto.getTags().isBlank()) {
+        // Popularity check - queries are public within college
+        if (queryDto.getTags() != null && !queryDto.getTags().isBlank()) {
             String[] tagArray = queryDto.getTags().split(",");
             for (String tag : tagArray) {
                 long count = queryRepository.countByTagsContaining(tag.trim());
@@ -115,9 +124,8 @@ public class QueryServiceImpl implements QueryService {
 
     @Override
     public List<QueryDto> getAllQueries() {
-        // Public feed: exclude private queries
+        // Admin only - returns all queries globally
         return queryRepository.findAll().stream()
-                .filter(q -> !Boolean.TRUE.equals(q.getIsPrivate()))
                 .map(this::mapToQueryDto)
                 .collect(Collectors.toList());
     }
@@ -137,9 +145,21 @@ public class QueryServiceImpl implements QueryService {
     }
 
     @Override
-    public QueryDto getQueryById(Long id) {
+    public QueryDto getQueryById(Long id, String username) {
         Query query = queryRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Query not found"));
+        
+        // Verify user has access to this query (same college)
+        User user = userRepository.findByUsername(username)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+        
+        // Allow access if: same college, or user is admin, or user is the query author
+        if (!query.getCollege().equals(user.getCollege()) && 
+            user.getUserRole() != UserRole.ADMIN && 
+            !query.getStudent().getId().equals(user.getId())) {
+            throw new AppException("Access denied: Query is from a different college", HttpStatus.FORBIDDEN);
+        }
+        
         return mapToQueryDto(query);
     }
 
@@ -170,8 +190,79 @@ public class QueryServiceImpl implements QueryService {
 
     @Override
     public List<QueryDto> getUnresolvedQueries() {
+        // Admin only - returns all unresolved queries globally
         return queryRepository.findByStatusOrderByCreatedAtDesc(QueryStatus.OPEN).stream()
-                .filter(q -> !Boolean.TRUE.equals(q.getIsPrivate()))
+                .map(this::mapToQueryDto)
+                .collect(Collectors.toList());
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    // COLLEGE-BASED QUERY OPERATIONS (Primary - Microservice Pattern)
+    // ═══════════════════════════════════════════════════════════════
+
+    @Override
+    public List<QueryDto> getCollegeQueries(String username) {
+        User user = userRepository.findByUsername(username)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+        
+        String college = user.getCollege();
+        if (college == null || college.isBlank()) {
+            throw new AppException("User must have a college assigned");
+        }
+        
+        return queryRepository.findByCollegeOrderByCreatedAtDesc(college).stream()
+                .map(this::mapToQueryDto)
+                .collect(Collectors.toList());
+    }
+
+    @Override
+    public List<QueryDto> searchCollegeQueries(String username, String keyword) {
+        User user = userRepository.findByUsername(username)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+        
+        String college = user.getCollege();
+        if (college == null || college.isBlank()) {
+            throw new AppException("User must have a college assigned");
+        }
+        
+        return queryRepository.searchByCollegeAndKeyword(college, keyword).stream()
+                .map(this::mapToQueryDto)
+                .collect(Collectors.toList());
+    }
+
+    @Override
+    public List<QueryDto> getPopularCollegeQueries(String username) {
+        User user = userRepository.findByUsername(username)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+        
+        String college = user.getCollege();
+        if (college == null || college.isBlank()) {
+            throw new AppException("User must have a college assigned");
+        }
+        
+        return queryRepository.findByCollegeAndIsPopularTrueOrderByPopularCountDesc(college).stream()
+                .map(this::mapToQueryDto)
+                .collect(Collectors.toList());
+    }
+
+    @Override
+    public List<QueryDto> getCollegeQueriesByStatus(String username, String status) {
+        User user = userRepository.findByUsername(username)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+        
+        String college = user.getCollege();
+        if (college == null || college.isBlank()) {
+            throw new AppException("User must have a college assigned");
+        }
+        
+        QueryStatus queryStatus;
+        try {
+            queryStatus = QueryStatus.valueOf(status.toUpperCase());
+        } catch (IllegalArgumentException e) {
+            throw new AppException("Invalid query status: " + status);
+        }
+        
+        return queryRepository.findByCollegeAndStatusOrderByCreatedAtDesc(college, queryStatus).stream()
                 .map(this::mapToQueryDto)
                 .collect(Collectors.toList());
     }
@@ -185,6 +276,32 @@ public class QueryServiceImpl implements QueryService {
         User mentor = userRepository.findByUsername(mentorUsername)
                 .orElseThrow(() -> new RuntimeException("User not found"));
 
+        // VALIDATION 1: Only SENIOR_STUDENT and ALUMNI can reply to queries
+        if (mentor.getUserRole() != UserRole.SENIOR_STUDENT && 
+            mentor.getUserRole() != UserRole.ALUMNI && 
+            mentor.getUserRole() != UserRole.ADMIN) {
+            throw new AppException(
+                "Only SENIOR_STUDENT and ALUMNI from the same college can respond to queries", 
+                HttpStatus.FORBIDDEN
+            );
+        }
+
+        // VALIDATION 2: Responder must be from the same college as the query
+        if (!query.getCollege().equals(mentor.getCollege()) && mentor.getUserRole() != UserRole.ADMIN) {
+            throw new AppException(
+                "You can only respond to queries from your own college", 
+                HttpStatus.FORBIDDEN
+            );
+        }
+
+        // VALIDATION 3: Students cannot reply to their own queries (optional but recommended)
+        if (query.getStudent().getId().equals(mentor.getId())) {
+            throw new AppException(
+                "You cannot respond to your own query", 
+                HttpStatus.BAD_REQUEST
+            );
+        }
+
         Response response = Response.builder()
                 .content(responseDto.getContent())
                 .query(query)
@@ -195,7 +312,21 @@ public class QueryServiceImpl implements QueryService {
 
         Response savedResponse = responseRepository.save(response);
 
-        // Reward responder for answering
+        // Award mentor points for answering (+5 points)
+        if (mentor.getUserRole() == UserRole.SENIOR_STUDENT || mentor.getUserRole() == UserRole.ALUMNI) {
+            mentorLevelService.awardMentorPoints(
+                mentor,
+                com.myanatomy.sandboxpro.model.MentorActivity.ActivityType.QUERY_ANSWERED,
+                5,
+                queryId,
+                "Answered query: " + query.getTitle()
+            );
+            
+            // Award daily active bonus
+            mentorLevelService.awardDailyActiveBonus(mentor);
+        }
+
+        // Legacy reputation system (deprecated)
         mentor.setReputationPoints(mentor.getReputationPoints() + 5);
         userRepository.save(mentor);
 
@@ -221,8 +352,19 @@ public class QueryServiceImpl implements QueryService {
         response.setIsBestAnswer(true);
         response.getQuery().setStatus(QueryStatus.RESOLVED);
 
-        // Reward mentor for best answer
+        // Award mentor points for best answer (+10 points)
         User mentor = response.getMentor();
+        if (mentor.getUserRole() == UserRole.SENIOR_STUDENT || mentor.getUserRole() == UserRole.ALUMNI) {
+            mentorLevelService.awardMentorPoints(
+                mentor,
+                com.myanatomy.sandboxpro.model.MentorActivity.ActivityType.BEST_ANSWER,
+                10,
+                response.getQuery().getId(),
+                "Best answer for query: " + response.getQuery().getTitle()
+            );
+        }
+
+        // Legacy reputation system (deprecated)
         mentor.setReputationPoints(mentor.getReputationPoints() + 50);
 
         responseRepository.save(response);
@@ -240,6 +382,19 @@ public class QueryServiceImpl implements QueryService {
     public void rateResponse(Long responseId, Integer rating) {
         Response response = responseRepository.findById(responseId)
                 .orElseThrow(() -> new RuntimeException("Response not found"));
+        
+        // Award mentor points if student likes the response (rating 4 or 5)
+        User mentor = response.getMentor();
+        if (rating >= 4 && (mentor.getUserRole() == UserRole.SENIOR_STUDENT || mentor.getUserRole() == UserRole.ALUMNI)) {
+            mentorLevelService.awardMentorPoints(
+                mentor,
+                com.myanatomy.sandboxpro.model.MentorActivity.ActivityType.RESPONSE_LIKED,
+                5,
+                response.getQuery().getId(),
+                "Response liked (rating: " + rating + ")"
+            );
+        }
+        
         response.setRating(rating);
         responseRepository.save(response);
     }
@@ -334,6 +489,7 @@ public class QueryServiceImpl implements QueryService {
                 .title(query.getTitle())
                 .content(query.getContent())
                 .tags(query.getTags())
+                .college(query.getCollege())
                 .status(query.getStatus())
                 .studentId(query.getStudent().getId())
                 .studentName(query.getStudent().getFullName())
@@ -347,7 +503,6 @@ public class QueryServiceImpl implements QueryService {
                 .upvoteCount(upvotes)
                 .hasUpvoted(hasUpvoted)
                 .satisfiedWithCommunityAnswer(query.getSatisfiedWithCommunityAnswer())
-                .isPrivate(query.getIsPrivate())
                 .createdAt(query.getCreatedAt())
                 .responseCount(responseCount)
                 .responses(query.getResponses() != null ?

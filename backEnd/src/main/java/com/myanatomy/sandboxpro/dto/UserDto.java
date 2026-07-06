@@ -36,7 +36,13 @@ public class UserDto {
     
     // Common fields
     private Set<Role> roles;
-    private Integer reputationPoints;
+    private Integer reputationPoints; // Deprecated - kept for backward compatibility
+    
+    // Mentor Level System (Phase 2) - Only for SENIOR_STUDENT and ALUMNI
+    private Integer mentorPoints;
+    private Integer mentorLevel;
+    private String mentorLevelName;
+    
     private String profilePicture;
     private String bio;
     private String oauthProvider;

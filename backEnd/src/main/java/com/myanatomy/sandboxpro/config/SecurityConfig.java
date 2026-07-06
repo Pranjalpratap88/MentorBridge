@@ -2,7 +2,7 @@ package com.myanatomy.sandboxpro.config;
 
 import com.myanatomy.sandboxpro.security.JwtAuthenticationEntryPoint;
 import com.myanatomy.sandboxpro.security.JwtAuthenticationFilter;
-import com.myanatomy.sandboxpro.security.OAuth2AuthenticationSuccessHandler;
+// import com.myanatomy.sandboxpro.security.OAuth2AuthenticationSuccessHandler;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -35,8 +35,9 @@ public class SecurityConfig {
     @Autowired
     private JwtAuthenticationFilter authenticationFilter;
 
-    @Autowired
-    private OAuth2AuthenticationSuccessHandler oAuth2SuccessHandler;
+    // OAuth2 temporarily disabled - uncomment when OAuth2 client is configured
+    // @Autowired
+    // private OAuth2AuthenticationSuccessHandler oAuth2SuccessHandler;
 
     @Bean
     public static PasswordEncoder passwordEncoder() {
@@ -52,6 +53,8 @@ public class SecurityConfig {
     SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http.csrf(csrf -> csrf.disable())
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
+    // ── Admin endpoints ───────────────────────────────────────────────────
+    // All /api/admin/** endpoints require ADMIN role
     // ── Feedback endpoints ────────────────────────────────────────────────────
     // POST /api/feedback is authenticated (user must be logged in to submit)
     // GET  /api/feedback/my is authenticated (user sees their own feedback)
@@ -60,8 +63,11 @@ public class SecurityConfig {
             authorize
                     .requestMatchers("/api/auth/**").permitAll()
                     .requestMatchers(HttpMethod.POST, "/api/auth/**").permitAll()
-                    .requestMatchers("/oauth2/**", "/login/oauth2/**").permitAll()
-                    // Allow public GET on everything EXCEPT feedback endpoints
+                    // OAuth2 endpoints - commented out until OAuth2 is configured
+                    // .requestMatchers("/oauth2/**", "/login/oauth2/**").permitAll()
+                    // Admin endpoints - require ADMIN role
+                    .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                    // Allow public GET on everything EXCEPT feedback and admin endpoints
                     .requestMatchers(HttpMethod.GET, "/api/feedback/**").authenticated()
                     .requestMatchers(HttpMethod.GET, "/api/**").permitAll()
                     .anyRequest().authenticated()
@@ -69,11 +75,11 @@ public class SecurityConfig {
                         .authenticationEntryPoint(authenticationEntryPoint)
                 ).sessionManagement(session -> session
                         .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
-                )
-                // Enable OAuth2 login
-                .oauth2Login(oauth2 -> oauth2
-                        .successHandler(oAuth2SuccessHandler)
                 );
+                // OAuth2 temporarily disabled - uncomment when OAuth2 client is configured
+                // .oauth2Login(oauth2 -> oauth2
+                //         .successHandler(oAuth2SuccessHandler)
+                // );
 
         http.addFilterBefore(authenticationFilter, UsernamePasswordAuthenticationFilter.class);
 

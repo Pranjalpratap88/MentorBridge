@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import userService from '../services/userService';
 import queryService from '../services/queryService';
+import MentorLevelCard from '../components/MentorLevelCard';
 
 const roleConfig = {
   STUDENT: {
@@ -24,14 +25,7 @@ const roleConfig = {
     badge: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30',
     label: 'Alumni',
     icon: 'verified',
-    description: 'Mentor students and share industry experience',
-  },
-  MENTOR: {
-    color: 'from-orange-500 to-amber-600',
-    badge: 'bg-orange-500/20 text-orange-300 border-orange-500/30',
-    label: 'Industry Mentor',
-    icon: 'star',
-    description: 'Shape the next generation of professionals',
+    description: 'Share industry experience and guide students',
   },
 };
 
@@ -63,8 +57,8 @@ const Dashboard = () => {
         setStats(statsRes.data);
         setRecentQueries((myQueriesRes.data || []).slice(0, 5));
 
-        // For seniors/alumni/mentors, also fetch assigned queries
-        if (['SENIOR_STUDENT', 'ALUMNI', 'MENTOR'].includes(role)) {
+        // For seniors/alumni, also fetch assigned queries
+        if (['SENIOR_STUDENT', 'ALUMNI'].includes(role)) {
           const assignedRes = await queryService.getAssignedQueries();
           setAssignedQueries((assignedRes.data || []).slice(0, 5));
         }
@@ -156,7 +150,7 @@ const Dashboard = () => {
           <p className="text-3xl font-black text-[#dee5ff]">{stats?.responsesGiven ?? 0}</p>
           <p className="text-[#9baad6] text-xs mt-1">answers provided</p>
         </div>
-        {['SENIOR_STUDENT', 'ALUMNI', 'MENTOR'].includes(role) ? (
+        {['SENIOR_STUDENT', 'ALUMNI'].includes(role) ? (
           <div className="bg-[#0c1427]/80 rounded-2xl p-6 border border-white/5">
             <p className="text-[#9baad6] text-xs font-bold uppercase tracking-widest mb-2">Assigned to Me</p>
             <p className="text-3xl font-black text-[#dee5ff]">{stats?.assignedQueries ?? 0}</p>
@@ -171,6 +165,11 @@ const Dashboard = () => {
         )}
       </div>
 
+      {/* Mentor Level Card - Only for SENIOR_STUDENT and ALUMNI */}
+      {(user?.userRole === 'SENIOR_STUDENT' || user?.userRole === 'ALUMNI') && (
+        <MentorLevelCard />
+      )}
+
       {/* Quick Actions — role-specific */}
       <div>
         <h2 className="text-xl font-black text-[#dee5ff] mb-4">Quick Actions</h2>
@@ -180,12 +179,12 @@ const Dashboard = () => {
               <Link to="/queries" className="bg-[#0c1427]/80 rounded-2xl p-6 border border-white/5 hover:border-primary/30 transition-all group">
                 <span className="material-symbols-outlined text-primary text-3xl mb-3 block group-hover:scale-110 transition-transform">add_circle</span>
                 <h3 className="text-[#dee5ff] font-bold mb-1">Ask a Query</h3>
-                <p className="text-[#9baad6] text-sm">Post your question to seniors, alumni, or mentors</p>
+                <p className="text-[#9baad6] text-sm">Post your question to seniors or alumni</p>
               </Link>
               <Link to="/networking" className="bg-[#0c1427]/80 rounded-2xl p-6 border border-white/5 hover:border-primary/30 transition-all group">
                 <span className="material-symbols-outlined text-primary text-3xl mb-3 block group-hover:scale-110 transition-transform">hub</span>
-                <h3 className="text-[#dee5ff] font-bold mb-1">Find Mentors</h3>
-                <p className="text-[#9baad6] text-sm">Connect with alumni and industry mentors</p>
+                <h3 className="text-[#dee5ff] font-bold mb-1">Find Alumni</h3>
+                <p className="text-[#9baad6] text-sm">Connect with alumni and industry professionals</p>
               </Link>
               <Link to="/leaderboard" className="bg-[#0c1427]/80 rounded-2xl p-6 border border-white/5 hover:border-primary/30 transition-all group">
                 <span className="material-symbols-outlined text-primary text-3xl mb-3 block group-hover:scale-110 transition-transform">leaderboard</span>
@@ -204,7 +203,7 @@ const Dashboard = () => {
               <Link to="/networking" className="bg-[#0c1427]/80 rounded-2xl p-6 border border-white/5 hover:border-primary/30 transition-all group">
                 <span className="material-symbols-outlined text-primary text-3xl mb-3 block group-hover:scale-110 transition-transform">groups</span>
                 <h3 className="text-[#dee5ff] font-bold mb-1">Network</h3>
-                <p className="text-[#9baad6] text-sm">Connect with alumni and mentors</p>
+                <p className="text-[#9baad6] text-sm">Connect with alumni and peers</p>
               </Link>
               <Link to="/resume" className="bg-[#0c1427]/80 rounded-2xl p-6 border border-white/5 hover:border-primary/30 transition-all group">
                 <span className="material-symbols-outlined text-primary text-3xl mb-3 block group-hover:scale-110 transition-transform">description</span>
@@ -213,7 +212,7 @@ const Dashboard = () => {
               </Link>
             </>
           )}
-          {(role === 'ALUMNI' || role === 'MENTOR') && (
+          {(role === 'ALUMNI') && (
             <>
               <Link to="/queries" className="bg-[#0c1427]/80 rounded-2xl p-6 border border-white/5 hover:border-primary/30 transition-all group">
                 <span className="material-symbols-outlined text-primary text-3xl mb-3 block group-hover:scale-110 transition-transform">mark_chat_read</span>

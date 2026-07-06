@@ -27,6 +27,13 @@ import java.time.Year;
 import java.util.Optional;
 import java.util.Set;
 
+/**
+ * Authentication Service Implementation
+ * 
+ * PRODUCTION MODE: Email verification is REQUIRED for registration.
+ * Users must verify their email via OTP before they can login.
+ * Forgot password also requires email OTP verification.
+ */
 @Service
 @RequiredArgsConstructor
 @Slf4j
@@ -45,26 +52,40 @@ public class AuthServiceImpl implements AuthService {
     @Override
     public String login(LoginDto loginDto) {
         // 1. Look up the user first so we can give precise messages
+        log.debug("Login attempt for: {}", loginDto.getUsernameOrEmail());
+        
         User user = userRepository
                 .findByUsernameOrEmail(loginDto.getUsernameOrEmail(), loginDto.getUsernameOrEmail())
-                .orElseThrow(() -> new AppException("Invalid username or password", HttpStatus.UNAUTHORIZED));
+                .orElseThrow(() -> {
+                    log.warn("User not found: {}", loginDto.getUsernameOrEmail());
+                    return new AppException("Invalid username or password", HttpStatus.UNAUTHORIZED);
+                });
+
+        log.debug("User found: username={}, email={}, emailVerified={}, accountEnabled={}, accountLocked={}", 
+            user.getUsername(), user.getEmail(), user.getEmailVerified(), 
+            user.getAccountEnabled(), user.getAccountLocked());
 
         boolean emailVerified  = Boolean.TRUE.equals(user.getEmailVerified());
         boolean accountEnabled = Boolean.TRUE.equals(user.getAccountEnabled());
         boolean accountLocked  = Boolean.TRUE.equals(user.getAccountLocked());
 
+        // Check email verification first
         if (!emailVerified) {
             throw new AppException(
                 "Please verify your email before logging in. Check your inbox for the verification code.",
                 HttpStatus.FORBIDDEN);
         }
+        
         if (!accountEnabled) {
             throw new AppException(
-                "Your account is not active. Please complete email verification or contact support.",
+                "Your account is not active. Please contact support.",
                 HttpStatus.FORBIDDEN);
         }
+        
         if (accountLocked) {
-            throw new AppException("Your account has been locked. Please contact support.", HttpStatus.FORBIDDEN);
+            throw new AppException(
+                "Your account has been locked. Please contact support.", 
+                HttpStatus.FORBIDDEN);
         }
 
         // 2. Delegate password check to Spring Security
@@ -83,11 +104,14 @@ public class AuthServiceImpl implements AuthService {
             return jwtTokenProvider.generateToken(authentication);
 
         } catch (BadCredentialsException ex) {
+            log.warn("Bad credentials for user: {}", user.getUsername());
             throw new AppException("Invalid username or password", HttpStatus.UNAUTHORIZED);
         } catch (DisabledException ex) {
+            log.warn("Account disabled for user: {}", user.getUsername());
             throw new AppException(
                 "Your account is not active. Please verify your email first.", HttpStatus.FORBIDDEN);
         } catch (LockedException ex) {
+            log.warn("Account locked for user: {}", user.getUsername());
             throw new AppException("Your account has been locked. Please contact support.", HttpStatus.FORBIDDEN);
         }
     }
@@ -100,32 +124,19 @@ public class AuthServiceImpl implements AuthService {
     @Transactional
     public String register(RegisterDto registerDto) {
         // --- username uniqueness ---
-        Optional<User> existingByUsername = userRepository.findByUsername(registerDto.getUsername());
-        if (existingByUsername.isPresent()) {
-            User existing = existingByUsername.get();
-            if (Boolean.TRUE.equals(existing.getEmailVerified())) {
-                throw new AppException("This username is already taken. Please choose a different one.");
-            }
-            // Unverified leftover — delete it so the user can re-register
-            userRepository.delete(existing);
-            userRepository.flush();   // force DELETE before the INSERT below
+        if (userRepository.existsByUsername(registerDto.getUsername())) {
+            throw new AppException("This username is already taken. Please choose a different one.");
         }
 
         // --- email uniqueness ---
-        Optional<User> existingByEmail = userRepository.findByEmail(registerDto.getEmail());
-        if (existingByEmail.isPresent()) {
-            User existing = existingByEmail.get();
-            if (Boolean.TRUE.equals(existing.getEmailVerified())) {
-                throw new AppException("This email address is already registered. Please log in instead.");
-            }
-            userRepository.delete(existing);
-            userRepository.flush();
+        if (userRepository.existsByEmail(registerDto.getEmail())) {
+            throw new AppException("This email address is already registered. Please log in instead.");
         }
 
         // --- role-specific field validation ---
         validateRoleSpecificFields(registerDto);
 
-        // --- create the user (disabled until OTP confirmed) ---
+        // --- create the user (UNVERIFIED - requires email OTP confirmation) ---
         User user = User.builder()
                 .username(registerDto.getUsername())
                 .email(registerDto.getEmail())
@@ -144,18 +155,27 @@ public class AuthServiceImpl implements AuthService {
                 .achievements(registerDto.getAchievements())
                 .bio(registerDto.getBio())
                 .roles(Set.of(mapUserRoleToSystemRole(registerDto.getUserRole())))
-                .emailVerified(false)
-                .accountEnabled(false)   // activated only after OTP
+                .emailVerified(false)    // NOT verified yet
+                .accountEnabled(false)   // Will be enabled after OTP verification
                 .accountLocked(false)
                 .build();
 
         userRepository.save(user);
 
-        // --- send OTP ---
-        otpService.generateAndSendOtp(user.getEmail(), OtpVerification.OtpType.EMAIL_VERIFICATION);
-
-        log.info("User registered (pending OTP): {}", user.getUsername());
-        return "Registration successful! A 6-digit verification code has been sent to " + user.getEmail();
+        // --- Send OTP verification email ---
+        try {
+            otpService.generateAndSendOtp(user.getEmail(), OtpVerification.OtpType.EMAIL_VERIFICATION);
+            log.info("User registered (pending email verification): {}", user.getUsername());
+            return "Registration successful! A 6-digit verification code has been sent to " + user.getEmail() + 
+                   ". Please verify your email to complete registration.";
+        } catch (Exception e) {
+            // If email fails, delete the user and throw error
+            log.error("Failed to send verification email to {}: {}", user.getEmail(), e.getMessage());
+            userRepository.delete(user);
+            throw new AppException(
+                "Failed to send verification email. Please check your email address and try again.", 
+                HttpStatus.INTERNAL_SERVER_ERROR);
+        }
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -168,23 +188,26 @@ public class AuthServiceImpl implements AuthService {
                 .orElseThrow(() -> new AppException("No account found with this email address."));
 
         if (Boolean.TRUE.equals(user.getEmailVerified())) {
-            throw new AppException("This email is already verified. You can log in.");
+            throw new AppException("This email is already verified. You can log in now.");
         }
 
         otpService.generateAndSendOtp(email, OtpVerification.OtpType.EMAIL_VERIFICATION);
-        log.info("Verification OTP sent to: {}", email);
+        log.info("Verification email resent to: {}", email);
     }
 
     @Override
     @Transactional
     public boolean verifyEmail(OtpVerificationDto otpDto) {
+        // Verify the OTP
         boolean valid = otpService.verifyOtp(
                 otpDto.getEmail(), otpDto.getOtp(), OtpVerification.OtpType.EMAIL_VERIFICATION);
 
         if (!valid) {
+            log.warn("Invalid or expired OTP for email verification: {}", otpDto.getEmail());
             return false;
         }
 
+        // Activate the user account
         User user = userRepository.findByEmail(otpDto.getEmail())
                 .orElseThrow(() -> new AppException("No account found with this email address."));
 
@@ -192,7 +215,7 @@ public class AuthServiceImpl implements AuthService {
         user.setAccountEnabled(true);
         userRepository.save(user);
 
-        log.info("Email verified and account activated: {}", otpDto.getEmail());
+        log.info("Email verified and account activated successfully: {}", otpDto.getEmail());
         return true;
     }
 
@@ -202,33 +225,54 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     public void sendPasswordResetOtp(ForgotPasswordDto forgotPasswordDto) {
-        // Don't reveal whether the email exists — always respond the same way
-        userRepository.findByEmail(forgotPasswordDto.getEmail())
-                .orElseThrow(() -> new AppException(
-                    "If an account with that email exists, a reset code has been sent."));
-
-        otpService.generateAndSendOtp(forgotPasswordDto.getEmail(), OtpVerification.OtpType.PASSWORD_RESET);
-        log.info("Password reset OTP sent to: {}", forgotPasswordDto.getEmail());
+        // Security: Don't reveal whether email exists or not
+        Optional<User> userOpt = userRepository.findByEmail(forgotPasswordDto.getEmail());
+        
+        if (userOpt.isPresent()) {
+            User user = userOpt.get();
+            
+            // Only send OTP if account is verified
+            if (Boolean.TRUE.equals(user.getEmailVerified())) {
+                try {
+                    otpService.generateAndSendOtp(forgotPasswordDto.getEmail(), OtpVerification.OtpType.PASSWORD_RESET);
+                    log.info("Password reset OTP sent to: {}", forgotPasswordDto.getEmail());
+                } catch (Exception e) {
+                    log.error("Failed to send password reset email to {}: {}", forgotPasswordDto.getEmail(), e.getMessage());
+                    // Still don't reveal the error to the user for security
+                }
+            } else {
+                log.warn("Password reset requested for unverified account: {}", forgotPasswordDto.getEmail());
+            }
+        } else {
+            log.warn("Password reset requested for non-existent email: {}", forgotPasswordDto.getEmail());
+        }
+        
+        // Always return success message (security best practice)
     }
 
     @Override
     @Transactional
     public boolean resetPassword(ResetPasswordDto resetPasswordDto) {
+        // Verify the OTP
         boolean valid = otpService.verifyOtp(
-                resetPasswordDto.getEmail(), resetPasswordDto.getOtp(),
+                resetPasswordDto.getEmail(), 
+                resetPasswordDto.getOtp(),
                 OtpVerification.OtpType.PASSWORD_RESET);
 
         if (!valid) {
+            log.warn("Invalid or expired OTP for password reset: {}", resetPasswordDto.getEmail());
             return false;
         }
 
+        // Find user and reset password
         User user = userRepository.findByEmail(resetPasswordDto.getEmail())
                 .orElseThrow(() -> new AppException("No account found with this email address."));
 
+        // Update password
         user.setPassword(passwordEncoder.encode(resetPasswordDto.getNewPassword()));
         userRepository.save(user);
 
-        log.info("Password reset for: {}", resetPasswordDto.getEmail());
+        log.info("Password reset successfully for: {}", resetPasswordDto.getEmail());
         return true;
     }
 
@@ -278,21 +322,15 @@ public class AuthServiceImpl implements AuthService {
             case ALUMNI -> {
                 requireField(dto.getCollege(), "College name is required for alumni");
                 requireField(dto.getGraduationYear(), "Graduation year is required for alumni");
-                requireField(dto.getCurrentCompany(), "Current company is required for alumni");
-                requireField(dto.getCurrentPosition(), "Current position is required for alumni");
                 int gradYear = parseYear(dto.getGraduationYear());
                 if (gradYear >= currentYear)
                     throw new AppException("Alumni must have already graduated (graduation year must be before " + currentYear + ")");
                 if (gradYear < currentYear - 50)
                     throw new AppException("Graduation year seems too far in the past");
-            }
-            case MENTOR -> {
-                requireField(dto.getCurrentCompany(), "Current company is required for mentors");
-                requireField(dto.getCurrentPosition(), "Current position is required for mentors");
-                requireField(dto.getWorkExperience(), "Work experience is required for mentors");
-                int exp = parseExperience(dto.getWorkExperience());
-                if (exp < 2)
-                    throw new AppException("Mentors must have at least 2 years of work experience");
+                // Optional: Company and position (for working professionals)
+                if (dto.getCurrentCompany() != null && !dto.getCurrentCompany().isBlank()) {
+                    requireField(dto.getCurrentPosition(), "Current position is required when company is provided");
+                }
             }
         }
     }
@@ -323,7 +361,6 @@ public class AuthServiceImpl implements AuthService {
         return switch (userRole) {
             case STUDENT, SENIOR_STUDENT -> Role.STUDENT;
             case ALUMNI -> Role.ALUMNI;
-            case MENTOR -> Role.MENTOR;
             case ADMIN -> Role.ADMIN;
         };
     }

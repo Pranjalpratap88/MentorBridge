@@ -38,8 +38,8 @@ A full-stack mentorship and knowledge-sharing platform connecting students, seni
 ### Backend
 - **Java 17** with **Spring Boot 3.2.4**
 - **Spring Security** — JWT authentication, OAuth2, role-based access control
-- **Spring Data JPA** — Hibernate ORM with MySQL
-- **MySQL 8** — Relational database
+- **Spring Data MongoDB** — MongoDB integration
+- **MongoDB Atlas** — Cloud-hosted NoSQL database
 - **Lombok** — Reduce boilerplate
 - **JavaMail** — OTP email verification
 
@@ -99,7 +99,7 @@ MentorBridge/
 - **Java 17+** — [Download](https://adoptium.net/)
 - **Maven 3.8+** — [Download](https://maven.apache.org/download.cgi)
 - **Node.js 18+** — [Download](https://nodejs.org/)
-- **MySQL 8+** — [Download](https://dev.mysql.com/downloads/)
+- **MongoDB Atlas Account** — [Sign up free](https://www.mongodb.com/cloud/atlas/register)
 
 ### 1. Clone the repository
 ```bash
@@ -107,23 +107,50 @@ git clone <your-repo-url>
 cd MentorBridge
 ```
 
-### 2. Database setup
-Create a MySQL database:
-```sql
-CREATE DATABASE sandboxpro_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-```
+### 2. Database setup (MongoDB Atlas)
+
+1. **Create a free MongoDB Atlas cluster:**
+   - Go to [MongoDB Atlas](https://www.mongodb.com/cloud/atlas/register)
+   - Create a new project (e.g., "MentorBridge")
+   - Build a free M0 cluster (512MB storage)
+   - Choose your preferred cloud provider and region
+
+2. **Configure database access:**
+   - Click "Database Access" → Add Database User
+   - Create a username and strong password (save these!)
+   - Grant "Read and write to any database" privilege
+
+3. **Configure network access:**
+   - Click "Network Access" → Add IP Address
+   - For development: Click "Allow Access from Anywhere" (0.0.0.0/0)
+   - For production: Add your server's specific IP address
+
+4. **Get connection string:**
+   - Click "Database" → "Connect" → "Connect your application"
+   - Select "Java" driver version 4.3 or later
+   - Copy the connection string (format: `mongodb+srv://...`)
+   - You'll use this in step 3
 
 ### 3. Backend configuration
 ```bash
 cd backEnd/src/main/resources
-cp application-example.properties application.properties
+cp application.properties.template application.properties
 ```
 
 Edit `application.properties` and fill in:
-- MySQL username/password
-- JWT secret (generate a strong random string)
-- Gmail SMTP credentials (use an [App Password](https://support.google.com/accounts/answer/185833))
-- OAuth2 client IDs/secrets (optional)
+- **MongoDB URI** — Paste your MongoDB Atlas connection string
+  - Replace `<username>` with your database user
+  - Replace `<password>` with your database password
+  - Replace `<database>` with `mentorbridge_db`
+- **JWT secret** — Generate a strong random string (min 256-bit)
+  ```bash
+  # Generate using OpenSSL:
+  openssl rand -base64 64
+  ```
+- **Gmail SMTP** — Use an [App Password](https://support.google.com/accounts/answer/185833)
+  - Enable 2FA on your Google Account
+  - Generate an App Password for "Mail"
+  - Use the 16-character password (remove spaces)
 
 ### 4. Start the backend
 ```bash
@@ -249,58 +276,192 @@ npm run preview            # Preview production build
 
 ### Backend (`application.properties`)
 ```properties
-# Database
-spring.datasource.url=jdbc:mysql://localhost:3306/sandboxpro_db
-spring.datasource.username=YOUR_USERNAME
-spring.datasource.password=YOUR_PASSWORD
+# MongoDB Atlas
+spring.data.mongodb.uri=mongodb+srv://USERNAME:PASSWORD@CLUSTER.mongodb.net/DATABASE?retryWrites=true&w=majority
+spring.data.mongodb.database=mentorbridge_db
 
 # JWT
-app.jwt-secret=YOUR_SECRET_KEY
+app.jwt-secret=YOUR_256_BIT_SECRET_KEY_GENERATE_USING_OPENSSL_RAND_BASE64_64
 
-# Email
-spring.mail.username=YOUR_GMAIL
-spring.mail.password=YOUR_APP_PASSWORD
+# Email (Gmail App Password)
+spring.mail.username=YOUR_EMAIL@gmail.com
+spring.mail.password=YOUR_16_CHARACTER_APP_PASSWORD
 
-# OAuth2 (optional)
-spring.security.oauth2.client.registration.google.client-id=...
-spring.security.oauth2.client.registration.google.client-secret=...
+# Frontend URL
+app.frontend.url=http://localhost:3000
+
+# CORS
+app.cors.allowed-origins=http://localhost:3000,http://localhost:5173
 ```
+
+**Important Configuration Notes:**
+
+1. **MongoDB Connection String Format:**
+   ```
+   mongodb+srv://<username>:<password>@<cluster>.mongodb.net/<database>?retryWrites=true&w=majority
+   ```
+   - Replace `<username>` with your MongoDB Atlas database user
+   - Replace `<password>` with your database password (URL-encode special characters!)
+   - Replace `<cluster>` with your cluster name (e.g., `cluster0.abc123`)
+   - Replace `<database>` with `mentorbridge_db`
+
+2. **Password Encoding:**
+   If your MongoDB password contains special characters (@, #, $, etc.), URL-encode them:
+   - `@` → `%40`
+   - `#` → `%23`
+   - `$` → `%24`
+   - `:` → `%3A`
+   - `/` → `%2F`
+   - `?` → `%3F`
+
+3. **JWT Secret Generation:**
+   ```bash
+   # Linux/Mac/Git Bash:
+   openssl rand -base64 64
+   
+   # PowerShell:
+   [Convert]::ToBase64String((1..64 | ForEach-Object { Get-Random -Maximum 256 }))
+   ```
+
+4. **Gmail App Password Setup:**
+   - Go to [Google Account Security](https://myaccount.google.com/security)
+   - Enable 2-Factor Authentication
+   - Go to "App passwords"
+   - Generate password for "Mail"
+   - Use the 16-character password WITHOUT spaces
 
 ---
 
 ## Security Notes
 
-- **Never commit `application.properties`** — it's git-ignored for a reason
-- Use **App Passwords** for Gmail, not your real password
-- Generate a **strong JWT secret** (min 64 hex characters)
-- Change the **default admin password** immediately
-- Use **HTTPS** in production
-- Set `spring.jpa.show-sql=false` in production
+- **Never commit `application.properties`** — Contains sensitive credentials (git-ignored automatically)
+- **MongoDB Atlas Security:**
+  - Use strong passwords for database users
+  - Restrict IP whitelist to specific addresses in production
+  - Enable audit logging for sensitive operations
+  - Regularly rotate database passwords
+- **JWT Secret:**
+  - Generate a cryptographically strong secret (minimum 256-bit)
+  - Never reuse secrets across environments
+  - Rotate secrets periodically
+- **Email Security:**
+  - Use Gmail **App Passwords**, never your actual password
+  - Enable 2-Factor Authentication on your Google Account
+  - Revoke unused App Passwords
+- **Admin Account:**
+  - Change default admin password (`Admin@123`) immediately after first login
+  - Use a strong, unique password
+  - Store admin credentials securely
+- **Production Checklist:**
+  - Use HTTPS (SSL/TLS) for all traffic
+  - Set `logging.level.org.springframework.data.mongodb=INFO` (disable DEBUG)
+  - Enable MongoDB Atlas encryption at rest
+  - Use environment-specific connection strings
+  - Enable rate limiting on APIs
+  - Implement CSRF protection
+  - Regular security audits
 
 ---
 
 ## Troubleshooting
 
 ### Backend won't start
-- **Check MySQL is running:** `mysql -u root -p`
-- **Verify database exists:** `SHOW DATABASES;`
-- **Check application.properties** has correct credentials
-- **Port 8080 in use:** Change `server.port` or kill the process
+
+**MongoDB Connection Issues:**
+- **Error: "SSL handshake error" or "Connection timeout"**
+  - Check MongoDB Atlas Network Access whitelist includes your IP
+  - Verify cluster is running (not paused)
+  - Test connection using MongoDB Compass
+  
+- **Error: "Authentication failed"**
+  - Verify database username and password are correct
+  - Check for special characters in password (URL-encode them!)
+  - Ensure database user has "Read and write" permissions
+
+- **Error: "UnknownHostException"**
+  - Check MongoDB connection string format
+  - Verify cluster URL is correct
+  - Check DNS resolution (try pinging the cluster)
+
+**General Issues:**
+- **Port 8080 in use:** Change `server.port` in application.properties or kill the process
+  ```bash
+  # Windows
+  netstat -ano | findstr :8080
+  taskkill /PID <PID> /F
+  
+  # Linux/Mac
+  lsof -i :8080
+  kill -9 <PID>
+  ```
+
+- **application.properties not found:**
+  - Ensure you copied from `application.properties.template`
+  - Check file is in `backEnd/src/main/resources/`
 
 ### Frontend won't connect to backend
-- **CORS error:** Add your frontend URL to `SecurityConfig.corsConfigurationSource()`
-- **401 Unauthorized:** Check JWT token is being sent in `Authorization` header
-- **Network error:** Verify backend is running on `http://localhost:8080`
+
+- **CORS error:**
+  - Add your frontend URL to `app.cors.allowed-origins` in application.properties
+  - Clear browser cache and reload
+  
+- **401 Unauthorized:**
+  - Check JWT token is being sent in `Authorization: Bearer <token>` header
+  - Verify token hasn't expired
+  - Check JWT secret matches backend configuration
+
+- **Network error:**
+  - Verify backend is running on `http://localhost:8080`
+  - Check browser console for detailed error messages
+  - Test API directly: `curl http://localhost:8080/api/auth/test`
+
+### MongoDB Atlas Issues
+
+- **Cluster paused:**
+  - Free M0 clusters pause after 60 days of inactivity
+  - Resume cluster from MongoDB Atlas dashboard
+
+- **IP whitelist outdated:**
+  - Your public IP may have changed
+  - Update Network Access in MongoDB Atlas
+  - For development: Use 0.0.0.0/0 (not secure for production!)
+
+- **Connection string format:**
+  - Ensure using SRV format: `mongodb+srv://...`
+  - Include `?retryWrites=true&w=majority` parameters
+  - Replace `<password>` placeholder with actual password
 
 ### Admin can't log in
-- **Check admin was created:** Look for log message on backend startup
-- **Database issue:** Run `SELECT * FROM users WHERE username='admin';`
-- **Wrong password:** Default is `Admin@123` (case-sensitive)
+
+- **Check admin was created:** Look for log message on backend startup:
+  ```
+  Admin user created successfully!
+  Username: admin
+  Password: Admin@123
+  ```
+
+- **Verify in database:** Use MongoDB Compass to check `users` collection
+
+- **Wrong password:** Default is `Admin@123` (case-sensitive, includes special character)
 
 ### Back button not working
-- Clear browser cache and reload
-- Check browser console for errors
-- Verify `HistoryProvider` wraps `<Routes>` in `App.jsx`
+
+- Clear browser cache: Ctrl+Shift+Delete → Clear cached files
+- Check browser console (F12) for JavaScript errors
+- Verify `HistoryProvider` wraps routes in `App.jsx`
+- Try hard refresh: Ctrl+F5 (Windows) or Cmd+Shift+R (Mac)
+
+### Email not sending
+
+- **Gmail blocks access:**
+  - Ensure using App Password, not regular password
+  - Enable 2-Factor Authentication first
+  - Check "Less secure app access" is enabled (deprecated, use App Passwords instead)
+
+- **SMTP connection error:**
+  - Verify port 587 is not blocked by firewall
+  - Check Gmail SMTP settings are correct
+  - Test with a different email provider if needed
 
 ---
 

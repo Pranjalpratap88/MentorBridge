@@ -21,7 +21,7 @@ public class ConnectionController {
 
     @PostMapping("/request/{receiverId}")
     public ResponseEntity<ApiResponse<ConnectionDto>> sendRequest(
-            @PathVariable Long receiverId, Authentication auth) {
+            @PathVariable String receiverId, Authentication auth) {
         try {
             return ResponseEntity.ok(ApiResponse.success("Request sent",
                     connectionService.sendRequest(receiverId, auth.getName())));
@@ -32,7 +32,7 @@ public class ConnectionController {
 
     @PutMapping("/{id}/accept")
     public ResponseEntity<ApiResponse<ConnectionDto>> accept(
-            @PathVariable Long id, Authentication auth) {
+            @PathVariable String id, Authentication auth) {
         try {
             return ResponseEntity.ok(ApiResponse.success("Connection accepted",
                     connectionService.respondToRequest(id, true, auth.getName())));
@@ -43,7 +43,7 @@ public class ConnectionController {
 
     @PutMapping("/{id}/reject")
     public ResponseEntity<ApiResponse<ConnectionDto>> reject(
-            @PathVariable Long id, Authentication auth) {
+            @PathVariable String id, Authentication auth) {
         try {
             return ResponseEntity.ok(ApiResponse.success("Request rejected",
                     connectionService.respondToRequest(id, false, auth.getName())));
@@ -54,7 +54,7 @@ public class ConnectionController {
 
     @PutMapping("/{id}/withdraw")
     public ResponseEntity<ApiResponse<Void>> withdraw(
-            @PathVariable Long id, Authentication auth) {
+            @PathVariable String id, Authentication auth) {
         try {
             connectionService.withdrawRequest(id, auth.getName());
             return ResponseEntity.ok(ApiResponse.success("Request withdrawn", null));
@@ -65,7 +65,7 @@ public class ConnectionController {
 
     @DeleteMapping("/{id}")
     public ResponseEntity<ApiResponse<Void>> remove(
-            @PathVariable Long id, Authentication auth) {
+            @PathVariable String id, Authentication auth) {
         try {
             connectionService.removeConnection(id, auth.getName());
             return ResponseEntity.ok(ApiResponse.success("Connection removed", null));
@@ -96,7 +96,7 @@ public class ConnectionController {
 
     @GetMapping("/status/{userId}")
     public ResponseEntity<ApiResponse<Map<String, String>>> getStatus(
-            @PathVariable Long userId, Authentication auth) {
+            @PathVariable String userId, Authentication auth) {
         try {
             String status = connectionService.getConnectionStatus(userId, auth.getName());
             return ResponseEntity.ok(ApiResponse.success("Status fetched", Map.of("status", status)));
@@ -109,7 +109,7 @@ public class ConnectionController {
 
     @PostMapping("/messages/{receiverId}")
     public ResponseEntity<ApiResponse<MessageDto>> sendMessage(
-            @PathVariable Long receiverId,
+            @PathVariable String receiverId,
             @RequestBody Map<String, String> body,
             Authentication auth) {
         try {
@@ -123,7 +123,7 @@ public class ConnectionController {
 
     @GetMapping("/messages/{partnerId}")
     public ResponseEntity<ApiResponse<List<MessageDto>>> getConversation(
-            @PathVariable Long partnerId, Authentication auth) {
+            @PathVariable String partnerId, Authentication auth) {
         try {
             return ResponseEntity.ok(ApiResponse.success("Conversation fetched",
                     connectionService.getConversation(partnerId, auth.getName())));

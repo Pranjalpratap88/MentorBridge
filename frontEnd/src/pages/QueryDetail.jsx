@@ -125,7 +125,6 @@ const QueryDetail = () => {
     return (
       <div className="px-8 py-10 max-w-4xl mx-auto text-center">
         <p className="text-[#9baad6]">Query not found.</p>
-        <Link to="/queries" className="text-primary hover:underline mt-4 inline-block">← Back to Feed</Link>
       </div>
     );
   }
@@ -135,15 +134,6 @@ const QueryDetail = () => {
 
   return (
     <div className="px-8 py-10 max-w-4xl mx-auto space-y-8">
-      {/* Back */}
-      <button
-        onClick={() => navigate(-1)}
-        className="flex items-center gap-2 text-[#9baad6] hover:text-primary transition-colors text-sm font-medium"
-      >
-        <span className="material-symbols-outlined text-lg">arrow_back</span>
-        Back to Feed
-      </button>
-
       {/* Alerts */}
       {error && (
         <div className="p-4 bg-red-500/10 border border-red-500/20 rounded-xl text-red-400 text-sm">{error}</div>

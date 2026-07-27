@@ -34,7 +34,7 @@ public class ConnectionService {
     // ── Connection management ─────────────────────────────────────────────────
 
     @Transactional
-    public ConnectionDto sendRequest(Long receiverId, String requesterUsername) {
+    public ConnectionDto sendRequest(String receiverId, String requesterUsername) {
         User requester = findUser(requesterUsername);
         User receiver = userRepository.findById(receiverId)
                 .orElseThrow(() -> new AppException("User not found", HttpStatus.NOT_FOUND));
@@ -42,7 +42,7 @@ public class ConnectionService {
         if (requester.getId().equals(receiverId))
             throw new AppException("You cannot connect with yourself", HttpStatus.BAD_REQUEST);
 
-        Optional<Connection> existing = connectionRepository.findBetween(requester, receiver);
+        Optional<Connection> existing = connectionRepository.findBetween(requester.getId(), receiver.getId());
         if (existing.isPresent()) {
             ConnectionStatus s = existing.get().getStatus();
             if (s == ConnectionStatus.ACCEPTED) throw new AppException("Already connected", HttpStatus.CONFLICT);
@@ -50,32 +50,35 @@ public class ConnectionService {
             if (s == ConnectionStatus.REJECTED || s == ConnectionStatus.WITHDRAWN) {
                 // Allow re-sending
                 Connection c = existing.get();
-                c.setRequester(requester);
-                c.setReceiver(receiver);
+                c.setRequesterId(requester.getId());
+                c.setReceiverId(receiver.getId());
                 c.setStatus(ConnectionStatus.PENDING);
                 Connection saved = connectionRepository.save(c);
-                notificationService.createConnectionRequestNotification(receiver, requester);
+                notificationService.createConnectionRequestNotification(receiver.getId(), requester.getId());
                 return toDto(saved);
             }
         }
 
         Connection c = Connection.builder()
-                .requester(requester)
-                .receiver(receiver)
+                .requesterId(requester.getId())
+                .receiverId(receiver.getId())
                 .status(ConnectionStatus.PENDING)
                 .build();
         Connection saved = connectionRepository.save(c);
-        notificationService.createConnectionRequestNotification(receiver, requester);
+        notificationService.createConnectionRequestNotification(receiver.getId(), requester.getId());
         log.info("{} sent connection request to {}", requesterUsername, receiver.getUsername());
         return toDto(saved);
     }
 
     @Transactional
-    public ConnectionDto respondToRequest(Long connectionId, boolean accept, String receiverUsername) {
+    public ConnectionDto respondToRequest(String connectionId, boolean accept, String receiverUsername) {
         Connection c = connectionRepository.findById(connectionId)
                 .orElseThrow(() -> new AppException("Connection request not found", HttpStatus.NOT_FOUND));
 
-        if (!c.getReceiver().getUsername().equals(receiverUsername))
+        User receiver = userRepository.findById(c.getReceiverId())
+                .orElseThrow(() -> new AppException("Receiver not found", HttpStatus.NOT_FOUND));
+
+        if (!receiver.getUsername().equals(receiverUsername))
             throw new AppException("Access denied", HttpStatus.FORBIDDEN);
 
         if (c.getStatus() != ConnectionStatus.PENDING)
@@ -85,18 +88,21 @@ public class ConnectionService {
         Connection saved = connectionRepository.save(c);
 
         if (accept) {
-            notificationService.createConnectionAcceptedNotification(c.getRequester(), c.getReceiver());
-            log.info("{} accepted connection from {}", receiverUsername, c.getRequester().getUsername());
+            notificationService.createConnectionAcceptedNotification(c.getRequesterId(), c.getReceiverId());
+            log.info("{} accepted connection from requester ID: {}", receiverUsername, c.getRequesterId());
         }
         return toDto(saved);
     }
 
     @Transactional
-    public void withdrawRequest(Long connectionId, String requesterUsername) {
+    public void withdrawRequest(String connectionId, String requesterUsername) {
         Connection c = connectionRepository.findById(connectionId)
                 .orElseThrow(() -> new AppException("Connection not found", HttpStatus.NOT_FOUND));
 
-        if (!c.getRequester().getUsername().equals(requesterUsername))
+        User requester = userRepository.findById(c.getRequesterId())
+                .orElseThrow(() -> new AppException("Requester not found", HttpStatus.NOT_FOUND));
+
+        if (!requester.getUsername().equals(requesterUsername))
             throw new AppException("Access denied", HttpStatus.FORBIDDEN);
 
         c.setStatus(ConnectionStatus.WITHDRAWN);
@@ -104,13 +110,13 @@ public class ConnectionService {
     }
 
     @Transactional
-    public void removeConnection(Long connectionId, String username) {
+    public void removeConnection(String connectionId, String username) {
         Connection c = connectionRepository.findById(connectionId)
                 .orElseThrow(() -> new AppException("Connection not found", HttpStatus.NOT_FOUND));
 
         User user = findUser(username);
-        boolean isParty = c.getRequester().getId().equals(user.getId()) ||
-                          c.getReceiver().getId().equals(user.getId());
+        boolean isParty = c.getRequesterId().equals(user.getId()) ||
+                          c.getReceiverId().equals(user.getId());
         if (!isParty) throw new AppException("Access denied", HttpStatus.FORBIDDEN);
 
         connectionRepository.delete(c);
@@ -120,28 +126,28 @@ public class ConnectionService {
 
     public List<ConnectionDto> getMyConnections(String username) {
         User user = findUser(username);
-        return connectionRepository.findAcceptedConnections(user)
+        return connectionRepository.findAcceptedConnections(user.getId())
                 .stream().map(this::toDto).collect(Collectors.toList());
     }
 
     public List<ConnectionDto> getPendingReceived(String username) {
         User user = findUser(username);
-        return connectionRepository.findByReceiverAndStatusOrderByCreatedAtDesc(user, ConnectionStatus.PENDING)
+        return connectionRepository.findByReceiverIdAndStatusOrderByCreatedAtDesc(user.getId(), ConnectionStatus.PENDING)
                 .stream().map(this::toDto).collect(Collectors.toList());
     }
 
     public List<ConnectionDto> getPendingSent(String username) {
         User user = findUser(username);
-        return connectionRepository.findByRequesterAndStatusOrderByCreatedAtDesc(user, ConnectionStatus.PENDING)
+        return connectionRepository.findByRequesterIdAndStatusOrderByCreatedAtDesc(user.getId(), ConnectionStatus.PENDING)
                 .stream().map(this::toDto).collect(Collectors.toList());
     }
 
     /** Returns the connection status between the current user and another user */
-    public String getConnectionStatus(Long otherUserId, String username) {
+    public String getConnectionStatus(String otherUserId, String username) {
         User me = findUser(username);
         User other = userRepository.findById(otherUserId)
                 .orElseThrow(() -> new AppException("User not found", HttpStatus.NOT_FOUND));
-        return connectionRepository.findBetween(me, other)
+        return connectionRepository.findBetween(me.getId(), other.getId())
                 .map(c -> c.getStatus().name())
                 .orElse("NONE");
     }
@@ -149,13 +155,13 @@ public class ConnectionService {
     // ── Messaging ─────────────────────────────────────────────────────────────
 
     @Transactional
-    public MessageDto sendMessage(Long receiverId, String content, String senderUsername) {
+    public MessageDto sendMessage(String receiverId, String content, String senderUsername) {
         User sender = findUser(senderUsername);
         User receiver = userRepository.findById(receiverId)
                 .orElseThrow(() -> new AppException("User not found", HttpStatus.NOT_FOUND));
 
         // Enforce: must be connected to message
-        Connection conn = connectionRepository.findBetween(sender, receiver)
+        Connection conn = connectionRepository.findBetween(sender.getId(), receiver.getId())
                 .orElseThrow(() -> new AppException("You must be connected to send messages", HttpStatus.FORBIDDEN));
         if (conn.getStatus() != ConnectionStatus.ACCEPTED)
             throw new AppException("You must be connected to send messages", HttpStatus.FORBIDDEN);
@@ -164,54 +170,85 @@ public class ConnectionService {
             throw new AppException("Message cannot be empty", HttpStatus.BAD_REQUEST);
 
         Message msg = Message.builder()
-                .sender(sender)
-                .receiver(receiver)
+                .senderId(sender.getId())
+                .receiverId(receiver.getId())
                 .content(content.trim())
                 .build();
         return toMessageDto(messageRepository.save(msg));
     }
 
-    public List<MessageDto> getConversation(Long partnerId, String username) {
+    public List<MessageDto> getConversation(String partnerId, String username) {
         User me = findUser(username);
         User partner = userRepository.findById(partnerId)
                 .orElseThrow(() -> new AppException("User not found", HttpStatus.NOT_FOUND));
 
         // Must be connected
-        Connection conn = connectionRepository.findBetween(me, partner)
+        Connection conn = connectionRepository.findBetween(me.getId(), partner.getId())
                 .orElseThrow(() -> new AppException("Not connected", HttpStatus.FORBIDDEN));
         if (conn.getStatus() != ConnectionStatus.ACCEPTED)
             throw new AppException("Not connected", HttpStatus.FORBIDDEN);
 
         // Mark messages from partner as read
-        messageRepository.markConversationAsRead(partner, me);
+        List<Message> unreadMessages = messageRepository.findBySenderIdAndReceiverIdAndIsReadFalse(partner.getId(), me.getId());
+        for (Message msg : unreadMessages) {
+            msg.setIsRead(true);
+            msg.setReadAt(java.time.LocalDateTime.now());
+        }
+        if (!unreadMessages.isEmpty()) {
+            messageRepository.saveAll(unreadMessages);
+        }
 
-        return messageRepository.findConversation(me, partner)
+        return messageRepository.findConversation(me.getId(), partner.getId())
                 .stream().map(this::toMessageDto).collect(Collectors.toList());
     }
 
     public List<ConversationDto> getInbox(String username) {
         User me = findUser(username);
-        List<Message> latestMessages = messageRepository.findLatestPerConversation(me.getId());
-
-        return latestMessages.stream().map(msg -> {
-            User partner = msg.getSender().getId().equals(me.getId()) ? msg.getReceiver() : msg.getSender();
-            long unread = messageRepository.countBySenderAndReceiverAndIsReadFalse(partner, me);
-            return ConversationDto.builder()
+        
+        // Get all accepted connections
+        List<Connection> connections = connectionRepository.findAcceptedConnections(me.getId());
+        
+        List<ConversationDto> conversations = new java.util.ArrayList<>();
+        
+        for (Connection conn : connections) {
+            // Determine partner ID
+            String partnerId = conn.getRequesterId().equals(me.getId()) 
+                    ? conn.getReceiverId() 
+                    : conn.getRequesterId();
+            
+            User partner = userRepository.findById(partnerId).orElse(null);
+            if (partner == null) continue;
+            
+            // Get all messages between me and partner
+            List<Message> messages = messageRepository.findConversation(me.getId(), partnerId);
+            if (messages.isEmpty()) continue;
+            
+            // Get latest message
+            Message latestMsg = messages.get(messages.size() - 1);
+            
+            // Count unread
+            long unread = messageRepository.countBySenderIdAndReceiverIdAndIsReadFalse(partnerId, me.getId());
+            
+            ConversationDto dto = ConversationDto.builder()
                     .partnerId(partner.getId())
                     .partnerName(partner.getFullName())
                     .partnerRole(partner.getUserRole() != null ? partner.getUserRole().name() : null)
                     .partnerProfilePicture(partner.getProfilePicture())
                     .partnerCompany(partner.getCurrentCompany())
-                    .lastMessage(msg.getContent())
-                    .lastMessageAt(msg.getSentAt())
+                    .lastMessage(latestMsg.getContent())
+                    .lastMessageAt(latestMsg.getSentAt())
                     .unreadCount(unread)
                     .build();
-        }).collect(Collectors.toList());
+            
+            conversations.add(dto);
+        }
+        
+        return conversations;
     }
 
     public long getUnreadMessageCount(String username) {
         User me = findUser(username);
-        return messageRepository.countByReceiverAndIsReadFalse(me);
+        return messageRepository.countByReceiverIdAndIsReadFalse(me.getId());
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────
@@ -222,20 +259,24 @@ public class ConnectionService {
     }
 
     private ConnectionDto toDto(Connection c) {
+        // Fetch requester and receiver details
+        User requester = userRepository.findById(c.getRequesterId()).orElse(null);
+        User receiver = userRepository.findById(c.getReceiverId()).orElse(null);
+        
         return ConnectionDto.builder()
                 .id(c.getId())
-                .requesterId(c.getRequester().getId())
-                .requesterName(c.getRequester().getFullName())
-                .requesterRole(c.getRequester().getUserRole() != null ? c.getRequester().getUserRole().name() : null)
-                .requesterProfilePicture(c.getRequester().getProfilePicture())
-                .requesterCollege(c.getRequester().getCollege())
-                .requesterCompany(c.getRequester().getCurrentCompany())
-                .receiverId(c.getReceiver().getId())
-                .receiverName(c.getReceiver().getFullName())
-                .receiverRole(c.getReceiver().getUserRole() != null ? c.getReceiver().getUserRole().name() : null)
-                .receiverProfilePicture(c.getReceiver().getProfilePicture())
-                .receiverCollege(c.getReceiver().getCollege())
-                .receiverCompany(c.getReceiver().getCurrentCompany())
+                .requesterId(requester != null ? requester.getId() : null)
+                .requesterName(requester != null ? requester.getFullName() : null)
+                .requesterRole(requester != null && requester.getUserRole() != null ? requester.getUserRole().name() : null)
+                .requesterProfilePicture(requester != null ? requester.getProfilePicture() : null)
+                .requesterCollege(requester != null ? requester.getCollege() : null)
+                .requesterCompany(requester != null ? requester.getCurrentCompany() : null)
+                .receiverId(receiver != null ? receiver.getId() : null)
+                .receiverName(receiver != null ? receiver.getFullName() : null)
+                .receiverRole(receiver != null && receiver.getUserRole() != null ? receiver.getUserRole().name() : null)
+                .receiverProfilePicture(receiver != null ? receiver.getProfilePicture() : null)
+                .receiverCollege(receiver != null ? receiver.getCollege() : null)
+                .receiverCompany(receiver != null ? receiver.getCurrentCompany() : null)
                 .status(c.getStatus())
                 .createdAt(c.getCreatedAt())
                 .updatedAt(c.getUpdatedAt())
@@ -243,14 +284,18 @@ public class ConnectionService {
     }
 
     private MessageDto toMessageDto(Message m) {
+        // Fetch sender and receiver details
+        User sender = userRepository.findById(m.getSenderId()).orElse(null);
+        User receiver = userRepository.findById(m.getReceiverId()).orElse(null);
+        
         return MessageDto.builder()
                 .id(m.getId())
-                .senderId(m.getSender().getId())
-                .senderName(m.getSender().getFullName())
-                .senderProfilePicture(m.getSender().getProfilePicture())
-                .receiverId(m.getReceiver().getId())
-                .receiverName(m.getReceiver().getFullName())
-                .receiverProfilePicture(m.getReceiver().getProfilePicture())
+                .senderId(sender != null ? sender.getId() : null)
+                .senderName(sender != null ? sender.getFullName() : null)
+                .senderProfilePicture(sender != null ? sender.getProfilePicture() : null)
+                .receiverId(receiver != null ? receiver.getId() : null)
+                .receiverName(receiver != null ? receiver.getFullName() : null)
+                .receiverProfilePicture(receiver != null ? receiver.getProfilePicture() : null)
                 .content(m.getContent())
                 .isRead(m.getIsRead())
                 .sentAt(m.getSentAt())

@@ -5,7 +5,7 @@ import java.time.LocalDateTime;
 
 @Data @NoArgsConstructor @AllArgsConstructor @Builder
 public class ConversationDto {
-    private Long partnerId;
+    private String partnerId;
     private String partnerName;
     private String partnerRole;
     private String partnerProfilePicture;

@@ -2,15 +2,14 @@ package com.myanatomy.sandboxpro.repository;
 
 import com.myanatomy.sandboxpro.model.Feedback;
 import com.myanatomy.sandboxpro.model.Feedback.FeedbackCategory;
-import com.myanatomy.sandboxpro.model.User;
-import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.mongodb.repository.Aggregation;
+import org.springframework.data.mongodb.repository.MongoRepository;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
 
 @Repository
-public interface FeedbackRepository extends JpaRepository<Feedback, Long> {
+public interface FeedbackRepository extends MongoRepository<Feedback, String> {
     List<Feedback> findByOrderByCreatedAtDesc();
     List<Feedback> findByIsReviewedFalseOrderByCreatedAtDesc();
     List<Feedback> findByIsReviewedTrueOrderByCreatedAtDesc();
@@ -19,8 +18,10 @@ public interface FeedbackRepository extends JpaRepository<Feedback, Long> {
     long countByIsReviewedFalse();
     long countByRating(Integer rating);
     
-    @Query("SELECT AVG(f.rating) FROM Feedback f")
+    @Aggregation(pipeline = { "{ $group: { _id: null, avgRating: { $avg: '$rating' } } }" })
     Double getAverageRating();
     
-    List<Feedback> findByUserOrderByCreatedAtDesc(User user);
+    List<Feedback> findByUserIdOrderByCreatedAtDesc(String userId);
+    
+    void deleteByUserId(String userId);
 }

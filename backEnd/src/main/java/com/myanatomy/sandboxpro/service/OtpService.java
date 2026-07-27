@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 @Service
@@ -31,7 +32,11 @@ public class OtpService {
     @Transactional
     public void generateAndSendOtp(String email, OtpVerification.OtpType type) {
         // Mark all previous OTPs as used
-        otpRepository.markAllAsUsedByEmailAndType(email, type);
+        List<OtpVerification> existingOtps = otpRepository.findByEmailAndType(email, type);
+        for (OtpVerification otp : existingOtps) {
+            otp.setUsed(true);
+            otpRepository.save(otp);
+        }
 
         // Generate new OTP
         String otp = generateOtp();
@@ -97,7 +102,8 @@ public class OtpService {
     @Scheduled(fixedRate = 300000) // Run every 5 minutes
     @Transactional
     public void cleanupExpiredOtps() {
-        otpRepository.deleteExpiredOtps(LocalDateTime.now());
-        log.debug("Cleaned up expired OTPs");
+        List<OtpVerification> expiredOtps = otpRepository.findExpiredOtps(LocalDateTime.now());
+        otpRepository.deleteAll(expiredOtps);
+        log.debug("Cleaned up {} expired OTPs", expiredOtps.size());
     }
 }

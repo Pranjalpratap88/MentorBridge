@@ -1,11 +1,12 @@
 package com.myanatomy.sandboxpro.model;
 
-import jakarta.persistence.*;
+import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.mapping.Document;
+import org.springframework.data.mongodb.core.index.Indexed;
 import lombok.*;
 import java.time.LocalDateTime;
 
-@Entity
-@Table(name = "resume_comments")
+@Document(collection = "resume_comments")
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
@@ -13,18 +14,14 @@ import java.time.LocalDateTime;
 public class ResumeComment {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    private String id;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "review_id", nullable = false)
-    private ResumeReviewEntity review;
+    @Indexed
+    private String reviewId;  // Reference to ResumeReviewEntity
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "author_id", nullable = false)
-    private User author;
+    @Indexed
+    private String authorId;  // Reference to User
 
-    @Column(nullable = false, columnDefinition = "TEXT")
     private String content;
 
     @Builder.Default

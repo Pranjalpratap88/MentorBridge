@@ -13,17 +13,17 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 @Builder
 public class NotificationDto {
-    private Long id;
+    private String id;
     private NotificationType type;
     private String title;
     private String message;
     private String actionUrl;
-    private Long relatedQueryId;
+    private String relatedQueryId;
     private Boolean isRead;
     private LocalDateTime createdAt;
 
     // Actor info
-    private Long actorId;
+    private String actorId;
     private String actorName;
     private String actorProfilePicture;
 }

@@ -13,7 +13,7 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 @Builder
 public class MentorActivityDto {
-    private Long id;
+    private String id;
     private String activityType;
     private Integer pointsEarned;
     private LocalDate activityDate;

@@ -99,7 +99,7 @@ public class QueryController {
 
     @GetMapping("/{id}")
     public ResponseEntity<ApiResponse<QueryDto>> getQueryById(
-            @PathVariable Long id,
+            @PathVariable String id,
             Authentication authentication) {
         try {
             QueryDto query = queryService.getQueryById(id, authentication.getName());
@@ -140,7 +140,7 @@ public class QueryController {
 
     @PutMapping("/{id}/upvote")
     public ResponseEntity<ApiResponse<QueryDto>> upvoteQuery(
-            @PathVariable Long id, Authentication authentication) {
+            @PathVariable String id, Authentication authentication) {
         try {
             QueryDto query = queryService.toggleUpvote(id, authentication.getName());
             return ResponseEntity.ok(ApiResponse.success("Upvote toggled", query));
@@ -151,7 +151,7 @@ public class QueryController {
 
     @PostMapping("/{id}/responses")
     public ResponseEntity<ApiResponse<ResponseDto>> submitResponse(
-            @PathVariable Long id,
+            @PathVariable String id,
             @RequestBody ResponseDto responseDto,
             Authentication authentication) {
         try {
@@ -164,7 +164,7 @@ public class QueryController {
 
     @PutMapping("/responses/{id}/best")
     public ResponseEntity<ApiResponse<Void>> markAsBestAnswer(
-            @PathVariable Long id,
+            @PathVariable String id,
             Authentication authentication) {
         try {
             queryService.markAsBestAnswer(id, authentication.getName());
@@ -176,7 +176,7 @@ public class QueryController {
 
     @PutMapping("/responses/{id}/rate")
     public ResponseEntity<ApiResponse<Void>> rateResponse(
-            @PathVariable Long id,
+            @PathVariable String id,
             @RequestParam Integer rating) {
         try {
             queryService.rateResponse(id, rating);
@@ -188,7 +188,7 @@ public class QueryController {
 
     @PutMapping("/{id}/satisfied")
     public ResponseEntity<ApiResponse<Void>> markSatisfied(
-            @PathVariable Long id,
+            @PathVariable String id,
             Authentication authentication) {
         try {
             queryService.markSatisfiedWithCommunityAnswer(id, authentication.getName());
@@ -200,8 +200,8 @@ public class QueryController {
 
     @PutMapping("/{id}/resend/{expertId}")
     public ResponseEntity<ApiResponse<Void>> resendToExpert(
-            @PathVariable Long id,
-            @PathVariable Long expertId,
+            @PathVariable String id,
+            @PathVariable String expertId,
             Authentication authentication) {
         try {
             queryService.resendQueryToExpert(id, expertId, authentication.getName());

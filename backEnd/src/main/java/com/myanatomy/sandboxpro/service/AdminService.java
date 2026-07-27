@@ -10,15 +10,15 @@ public interface AdminService {
     // User Management
     List<UserDto> getAllUsers();
     List<UserDto> getUsersByRole(UserRole role);
-    UserDto getUserById(Long userId);
+    UserDto getUserById(String userId);
     UserDto getUserByUsername(String username);
     UserDto getUserByEmail(String email);
     
     // Account Actions
-    void deleteUser(Long userId);
-    void lockAccount(Long userId);
-    void unlockAccount(Long userId);
-    void verifyUserEmail(Long userId);
+    void deleteUser(String userId);
+    void lockAccount(String userId);
+    void unlockAccount(String userId);
+    void verifyUserEmail(String userId);
     
     // Statistics
     long getTotalUsers();

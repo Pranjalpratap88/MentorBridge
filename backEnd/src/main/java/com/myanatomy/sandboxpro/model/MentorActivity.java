@@ -1,6 +1,8 @@
 package com.myanatomy.sandboxpro.model;
 
-import jakarta.persistence.*;
+import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.mapping.Document;
+import org.springframework.data.mongodb.core.index.Indexed;
 import lombok.*;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -9,8 +11,7 @@ import java.time.LocalDateTime;
  * Tracks mentor activities for point calculation
  * Used for daily active bonus and activity history
  */
-@Entity
-@Table(name = "mentor_activities")
+@Document(collection = "mentor_activities")
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
@@ -18,25 +19,21 @@ import java.time.LocalDateTime;
 public class MentorActivity {
     
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    private String id;
     
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "mentor_id", nullable = false)
-    private User mentor;
+    @Indexed
+    private String mentorId;  // Reference to User
     
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    @Indexed
     private ActivityType activityType;
     
-    @Column(nullable = false)
     private Integer pointsEarned;
     
-    @Column(nullable = false)
+    @Indexed
     private LocalDate activityDate;
     
     // Reference to related entity (query, resume, etc.)
-    private Long relatedEntityId;
+    private String relatedEntityId;
     
     private String description;
     

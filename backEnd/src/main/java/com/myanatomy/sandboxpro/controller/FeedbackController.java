@@ -107,7 +107,7 @@ public class FeedbackController {
     @PutMapping("/{id}/review")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ApiResponse<FeedbackDto>> markAsReviewed(
-            @PathVariable Long id,
+            @PathVariable String id,
             @RequestParam(required = false) String adminNotes) {
         try {
             FeedbackDto feedback = feedbackService.markAsReviewed(id, adminNotes);
@@ -120,7 +120,7 @@ public class FeedbackController {
     @PostMapping("/{id}/respond")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ApiResponse<FeedbackDto>> respondToFeedback(
-            @PathVariable Long id,
+            @PathVariable String id,
             @RequestBody java.util.Map<String, String> body,
             Authentication authentication) {
         try {
@@ -139,7 +139,7 @@ public class FeedbackController {
 
     @GetMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<ApiResponse<FeedbackDto>> getFeedbackById(@PathVariable Long id) {
+    public ResponseEntity<ApiResponse<FeedbackDto>> getFeedbackById(@PathVariable String id) {
         try {
             FeedbackDto feedback = feedbackService.getFeedbackById(id);
             return ResponseEntity.ok(ApiResponse.success("Feedback fetched successfully", feedback));

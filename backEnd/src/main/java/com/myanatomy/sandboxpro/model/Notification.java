@@ -1,11 +1,12 @@
 package com.myanatomy.sandboxpro.model;
 
-import jakarta.persistence.*;
+import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.mapping.Document;
+import org.springframework.data.mongodb.core.index.Indexed;
 import lombok.*;
 import java.time.LocalDateTime;
 
-@Entity
-@Table(name = "notifications")
+@Document(collection = "notifications")
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
@@ -13,34 +14,27 @@ import java.time.LocalDateTime;
 public class Notification {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    private String id;
 
     // The user who receives this notification
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "recipient_id", nullable = false)
-    private User recipient;
+    @Indexed
+    private String recipientId;  // Reference to User
 
     // The user who triggered the action (nullable for system notifications)
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "actor_id")
-    private User actor;
+    private String actorId;  // Reference to User
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    @Indexed
     private NotificationType type;
 
-    @Column(nullable = false)
     private String title;
 
-    @Column(nullable = false, columnDefinition = "TEXT")
     private String message;
 
     // Optional link to the related entity (e.g. /query/42)
     private String actionUrl;
 
     // Related query id (if applicable)
-    private Long relatedQueryId;
+    private String relatedQueryId;
 
     @Builder.Default
     private Boolean isRead = false;

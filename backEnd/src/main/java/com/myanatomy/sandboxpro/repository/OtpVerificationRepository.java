@@ -1,31 +1,26 @@
 package com.myanatomy.sandboxpro.repository;
 
 import com.myanatomy.sandboxpro.model.OtpVerification;
-import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Modifying;
-import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.mongodb.repository.MongoRepository;
+import org.springframework.data.mongodb.repository.Query;
 import org.springframework.stereotype.Repository;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 @Repository
-public interface OtpVerificationRepository extends JpaRepository<OtpVerification, Long> {
+public interface OtpVerificationRepository extends MongoRepository<OtpVerification, String> {
     
     Optional<OtpVerification> findByEmailAndOtpAndTypeAndUsedFalse(
         String email, String otp, OtpVerification.OtpType type);
     
-    Optional<OtpVerification> findByEmailAndTypeAndUsedFalseOrderByCreatedAtDesc(
+    Optional<OtpVerification> findFirstByEmailAndTypeAndUsedFalseOrderByCreatedAtDesc(
         String email, OtpVerification.OtpType type);
     
-    @Modifying
-    @Transactional
-    @Query("DELETE FROM OtpVerification o WHERE o.expiryTime < :now")
-    void deleteExpiredOtps(LocalDateTime now);
+    // Note: Batch operations need to be implemented in service layer using MongoTemplate
+    @Query("{ 'expiryTime': { $lt: ?0 } }")
+    List<OtpVerification> findExpiredOtps(LocalDateTime now);
     
-    @Modifying
-    @Transactional
-    @Query("UPDATE OtpVerification o SET o.used = true WHERE o.email = :email AND o.type = :type")
-    void markAllAsUsedByEmailAndType(String email, OtpVerification.OtpType type);
+    List<OtpVerification> findByEmailAndType(String email, OtpVerification.OtpType type);
 }

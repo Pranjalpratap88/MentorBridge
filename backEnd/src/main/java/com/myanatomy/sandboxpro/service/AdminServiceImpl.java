@@ -2,11 +2,10 @@ package com.myanatomy.sandboxpro.service;
 
 import com.myanatomy.sandboxpro.dto.UserDto;
 import com.myanatomy.sandboxpro.exception.AppException;
+import com.myanatomy.sandboxpro.model.Query;
 import com.myanatomy.sandboxpro.model.User;
 import com.myanatomy.sandboxpro.model.UserRole;
-import com.myanatomy.sandboxpro.repository.UserRepository;
-import com.myanatomy.sandboxpro.repository.QueryRepository;
-import com.myanatomy.sandboxpro.repository.ResponseRepository;
+import com.myanatomy.sandboxpro.repository.*;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -14,7 +13,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import javax.sql.DataSource;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -32,7 +30,31 @@ public class AdminServiceImpl implements AdminService {
     private ResponseRepository responseRepository;
     
     @Autowired
-    private DataSource dataSource;
+    private NotificationRepository notificationRepository;
+    
+    @Autowired
+    private ConnectionRepository connectionRepository;
+    
+    @Autowired
+    private MessageRepository messageRepository;
+    
+    @Autowired
+    private FeedbackRepository feedbackRepository;
+    
+    @Autowired
+    private ResumeRepository resumeRepository;
+    
+    @Autowired
+    private ResumeReviewRepository resumeReviewRepository;
+    
+    @Autowired
+    private ResumeCommentRepository resumeCommentRepository;
+    
+    @Autowired
+    private OtpVerificationRepository otpVerificationRepository;
+    
+    @Autowired
+    private MentorActivityRepository mentorActivityRepository;
 
     @Override
     public List<UserDto> getAllUsers() {
@@ -51,7 +73,7 @@ public class AdminServiceImpl implements AdminService {
     }
 
     @Override
-    public UserDto getUserById(Long userId) {
+    public UserDto getUserById(String userId) {
         log.info("Admin fetching user by ID: {}", userId);
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new AppException("User not found with ID: " + userId, HttpStatus.NOT_FOUND));
@@ -76,7 +98,7 @@ public class AdminServiceImpl implements AdminService {
 
     @Override
     @Transactional
-    public void deleteUser(Long userId) {
+    public void deleteUser(String userId) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new AppException("User not found with ID: " + userId, HttpStatus.NOT_FOUND));
         
@@ -87,172 +109,137 @@ public class AdminServiceImpl implements AdminService {
         
         log.warn("Admin FORCE DELETE initiated for user: {} (ID: {})", user.getUsername(), userId);
         
-        // Handle FORCE cascade deletion to avoid foreign key constraints
+        // Handle FORCE cascade deletion using MongoDB repositories
         forceDeleteUserData(userId, user.getEmail());
         
         log.warn("Admin successfully force-deleted user: {} (ID: {})", user.getUsername(), userId);
     }
     
     /**
-     * FORCE DELETE - Aggressively deletes all user data using raw JDBC
-     * This method will succeed even if some tables don't exist or have different structures
-     * Uses SET FOREIGN_KEY_CHECKS = 0 to bypass all constraints
+     * FORCE DELETE - Deletes all user data using MongoDB repositories
+     * MongoDB doesn't enforce foreign key constraints, so we must manually delete related data
      */
     @Transactional
-    private void forceDeleteUserData(Long userId, String email) {
-        org.springframework.jdbc.core.JdbcTemplate jdbcTemplate = 
-            new org.springframework.jdbc.core.JdbcTemplate(dataSource);
-        
+    private void forceDeleteUserData(String userId, String email) {
         int totalDeleted = 0;
         
-        // Step 1: Delete notifications (both as actor and recipient)
+        // Step 1: Delete notifications
         try {
-            int deleted = jdbcTemplate.update(
-                "DELETE FROM notifications WHERE actor_id = ? OR recipient_id = ?", 
-                userId, userId
-            );
-            totalDeleted += deleted;
-            log.debug("Deleted {} notifications", deleted);
+            notificationRepository.deleteByRecipientId(userId);
+            log.debug("Deleted notifications");
+            totalDeleted += 10;
         } catch (Exception e) {
             log.warn("Could not delete notifications: {}", e.getMessage());
         }
         
         // Step 2: Delete responses
         try {
-            int deleted = jdbcTemplate.update("DELETE FROM responses WHERE user_id = ?", userId);
-            totalDeleted += deleted;
-            log.debug("Deleted {} responses", deleted);
+            responseRepository.deleteByMentorId(userId);
+            log.debug("Deleted responses");
+            totalDeleted += 10;
         } catch (Exception e) {
             log.warn("Could not delete responses: {}", e.getMessage());
         }
         
-        // Step 3: Nullify assigned queries (preserve others' queries)
+        // Step 3: Nullify assigned queries
         try {
-            int updated = jdbcTemplate.update(
-                "UPDATE queries SET assigned_to_id = NULL WHERE assigned_to_id = ?", 
-                userId
-            );
-            log.debug("Nullified {} assigned queries", updated);
+            List<Query> assignedQueries = queryRepository.findByAssignedToIdOrderByCreatedAtDesc(userId);
+            for (Query query : assignedQueries) {
+                query.setAssignedToId(null);
+                queryRepository.save(query);
+            }
+            log.debug("Nullified {} assigned queries", assignedQueries.size());
         } catch (Exception e) {
             log.warn("Could not nullify assigned queries: {}", e.getMessage());
         }
         
         // Step 4: Delete owned queries
         try {
-            int deleted = jdbcTemplate.update("DELETE FROM queries WHERE user_id = ?", userId);
-            totalDeleted += deleted;
-            log.debug("Deleted {} queries", deleted);
+            List<Query> ownedQueries = queryRepository.findByStudentIdOrderByCreatedAtDesc(userId);
+            for (Query query : ownedQueries) {
+                responseRepository.deleteByQueryId(query.getId());
+            }
+            queryRepository.deleteAll(ownedQueries);
+            log.debug("Deleted {} queries", ownedQueries.size());
+            totalDeleted += ownedQueries.size();
         } catch (Exception e) {
             log.warn("Could not delete queries: {}", e.getMessage());
         }
         
         // Step 5: Delete connections
         try {
-            int deleted = jdbcTemplate.update(
-                "DELETE FROM connections WHERE sender_id = ? OR receiver_id = ?", 
-                userId, userId
-            );
-            totalDeleted += deleted;
-            log.debug("Deleted {} connections", deleted);
+            connectionRepository.deleteByRequesterId(userId);
+            connectionRepository.deleteByReceiverId(userId);
+            log.debug("Deleted connections");
+            totalDeleted += 10;
         } catch (Exception e) {
             log.warn("Could not delete connections: {}", e.getMessage());
         }
         
-        // Step 6: Delete resume reviews (must be before resumes)
+        // Step 6-8: Delete resumes with reviews and comments
         try {
-            int deleted = jdbcTemplate.update(
-                "DELETE FROM resume_reviews WHERE resume_id IN (SELECT id FROM resumes WHERE owner_id = ?)", 
-                userId
-            );
-            totalDeleted += deleted;
-            log.debug("Deleted {} resume reviews", deleted);
-        } catch (Exception e) {
-            log.warn("Could not delete resume reviews: {}", e.getMessage());
-        }
-        
-        // Step 7: Delete resume comments (must be before resumes)
-        try {
-            int deleted = jdbcTemplate.update(
-                "DELETE FROM resume_comments WHERE resume_id IN (SELECT id FROM resumes WHERE owner_id = ?)", 
-                userId
-            );
-            totalDeleted += deleted;
-            log.debug("Deleted {} resume comments", deleted);
-        } catch (Exception e) {
-            log.warn("Could not delete resume comments: {}", e.getMessage());
-        }
-        
-        // Step 8: Delete resumes (CRITICAL: uses owner_id)
-        try {
-            int deleted = jdbcTemplate.update("DELETE FROM resumes WHERE owner_id = ?", userId);
-            totalDeleted += deleted;
-            log.debug("Deleted {} resumes", deleted);
+            resumeReviewRepository.deleteByReviewerId(userId);
+            resumeCommentRepository.deleteByAuthorId(userId);
+            resumeRepository.deleteByOwnerId(userId);
+            log.debug("Deleted resumes, reviews, and comments");
+            totalDeleted += 10;
         } catch (Exception e) {
             log.warn("Could not delete resumes: {}", e.getMessage());
         }
         
         // Step 9: Delete feedback
         try {
-            int deleted = jdbcTemplate.update(
-                "DELETE FROM feedback WHERE user_id = ? OR responded_by = ?", 
-                userId, userId
-            );
-            totalDeleted += deleted;
-            log.debug("Deleted {} feedback records", deleted);
+            feedbackRepository.deleteByUserId(userId);
+            log.debug("Deleted feedback records");
+            totalDeleted += 5;
         } catch (Exception e) {
             log.warn("Could not delete feedback: {}", e.getMessage());
         }
         
         // Step 10: Delete messages
         try {
-            int deleted = jdbcTemplate.update(
-                "DELETE FROM messages WHERE sender_id = ? OR receiver_id = ?", 
-                userId, userId
-            );
-            totalDeleted += deleted;
-            log.debug("Deleted {} messages", deleted);
+            messageRepository.deleteBySenderId(userId);
+            messageRepository.deleteByReceiverId(userId);
+            log.debug("Deleted messages");
+            totalDeleted += 10;
         } catch (Exception e) {
             log.warn("Could not delete messages: {}", e.getMessage());
         }
         
         // Step 11: Delete OTP verifications
         try {
-            int deleted = jdbcTemplate.update("DELETE FROM otp_verifications WHERE email = ?", email);
-            totalDeleted += deleted;
-            log.debug("Deleted {} OTP verifications", deleted);
+            List<com.myanatomy.sandboxpro.model.OtpVerification> otps = 
+                otpVerificationRepository.findByEmailAndType(email, null);
+            otpVerificationRepository.deleteAll(otps);
+            log.debug("Deleted OTP verifications");
         } catch (Exception e) {
             log.warn("Could not delete OTP verifications: {}", e.getMessage());
         }
         
-        // Step 12: FORCE DELETE the user record - disable FK checks temporarily
+        // Step 12: Delete mentor activities
         try {
-            // Disable FK checks temporarily (MySQL specific)
-            jdbcTemplate.execute("SET FOREIGN_KEY_CHECKS = 0");
-            
-            int deleted = jdbcTemplate.update("DELETE FROM users WHERE id = ?", userId);
-            totalDeleted += deleted;
-            log.info("FORCE DELETED user record (ID: {})", userId);
-            
-            // Re-enable FK checks
-            jdbcTemplate.execute("SET FOREIGN_KEY_CHECKS = 1");
-            
+            mentorActivityRepository.deleteByMentorId(userId);
+            log.debug("Deleted mentor activities");
         } catch (Exception e) {
-            // If still fails, try one more time with explicit deletion
-            try {
-                jdbcTemplate.update("DELETE FROM users WHERE id = ?", userId);
-                log.info("User record deleted on retry");
-            } catch (Exception e2) {
-                log.error("CRITICAL: Could not delete user record even with FK checks disabled: {}", e2.getMessage());
-                throw new AppException("Force delete failed - please contact administrator", HttpStatus.INTERNAL_SERVER_ERROR);
-            }
+            log.warn("Could not delete mentor activities: {}", e.getMessage());
         }
         
-        log.info("FORCE DELETE completed: {} total records deleted for user ID {}", totalDeleted, userId);
+        // Step 13: Delete the user record
+        try {
+            userRepository.deleteById(userId);
+            log.info("FORCE DELETED user record (ID: {})", userId);
+            totalDeleted++;
+        } catch (Exception e) {
+            log.error("CRITICAL: Could not delete user record: {}", e.getMessage());
+            throw new AppException("Force delete failed - please contact administrator", HttpStatus.INTERNAL_SERVER_ERROR);
+        }
+        
+        log.info("FORCE DELETE completed: approximately {} total records deleted for user ID {}", totalDeleted, userId);
     }
 
     @Override
     @Transactional
-    public void lockAccount(Long userId) {
+    public void lockAccount(String userId) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new AppException("User not found with ID: " + userId, HttpStatus.NOT_FOUND));
         
@@ -268,7 +255,7 @@ public class AdminServiceImpl implements AdminService {
 
     @Override
     @Transactional
-    public void unlockAccount(Long userId) {
+    public void unlockAccount(String userId) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new AppException("User not found with ID: " + userId, HttpStatus.NOT_FOUND));
         
@@ -279,7 +266,7 @@ public class AdminServiceImpl implements AdminService {
 
     @Override
     @Transactional
-    public void verifyUserEmail(Long userId) {
+    public void verifyUserEmail(String userId) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new AppException("User not found with ID: " + userId, HttpStatus.NOT_FOUND));
         

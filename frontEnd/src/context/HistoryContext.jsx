@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useRef, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
 const HistoryContext = createContext(null);
@@ -6,24 +6,37 @@ const HistoryContext = createContext(null);
 export const HistoryProvider = ({ children }) => {
     const location = useLocation();
     const navigate = useNavigate();
-    const [stack, setStack] = useState([]);
+    const stackRef = useRef([]);
 
     useEffect(() => {
         const path = location.pathname + location.search;
-        setStack(prev => {
-            // Don't push duplicate consecutive entries
-            if (prev.length > 0 && prev[prev.length - 1] === path) return prev;
-            return [...prev, path];
-        });
+        
+        // Don't push duplicate consecutive entries
+        if (stackRef.current.length > 0 && stackRef.current[stackRef.current.length - 1] === path) {
+            return;
+        }
+        
+        // Add new path to stack
+        stackRef.current = [...stackRef.current, path];
+        
+        // Limit stack size to prevent memory issues (keep last 50 entries)
+        if (stackRef.current.length > 50) {
+            stackRef.current = stackRef.current.slice(-50);
+        }
     }, [location.pathname, location.search]);
 
-    const canGoBack = stack.length > 1;
+    const canGoBack = stackRef.current.length > 1;
 
     const goBack = (fallback = '/dashboard') => {
-        if (canGoBack) {
-            setStack(prev => prev.slice(0, -1));
-            navigate(-1);
+        if (canGoBack && stackRef.current.length >= 2) {
+            // Remove current path
+            stackRef.current = stackRef.current.slice(0, -1);
+            // Get the previous path
+            const previousPath = stackRef.current[stackRef.current.length - 1];
+            // Navigate to the previous path
+            navigate(previousPath);
         } else {
+            // Fallback to home page if no history
             navigate(fallback, { replace: true });
         }
     };
@@ -35,4 +48,10 @@ export const HistoryProvider = ({ children }) => {
     );
 };
 
-export const useHistory = () => useContext(HistoryContext);
+export const useHistory = () => {
+    const context = useContext(HistoryContext);
+    if (!context) {
+        throw new Error('useHistory must be used within HistoryProvider');
+    }
+    return context;
+};

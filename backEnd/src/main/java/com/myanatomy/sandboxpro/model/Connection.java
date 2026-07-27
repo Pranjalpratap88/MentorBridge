@@ -1,12 +1,14 @@
 package com.myanatomy.sandboxpro.model;
 
-import jakarta.persistence.*;
+import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.mapping.Document;
+import org.springframework.data.mongodb.core.index.Indexed;
+import org.springframework.data.mongodb.core.index.CompoundIndex;
 import lombok.*;
 import java.time.LocalDateTime;
 
-@Entity
-@Table(name = "connections",
-    uniqueConstraints = @UniqueConstraint(columnNames = {"requester_id", "receiver_id"}))
+@Document(collection = "connections")
+@CompoundIndex(name = "requester_receiver_idx", def = "{'requesterId': 1, 'receiverId': 1}", unique = true)
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
@@ -14,18 +16,15 @@ import java.time.LocalDateTime;
 public class Connection {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    private String id;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "requester_id", nullable = false)
-    private User requester;
+    @Indexed
+    private String requesterId;  // Reference to User ID
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "receiver_id", nullable = false)
-    private User receiver;
+    @Indexed
+    private String receiverId;   // Reference to User ID
 
-    @Enumerated(EnumType.STRING)
+    @Indexed
     @Builder.Default
     private ConnectionStatus status = ConnectionStatus.PENDING;
 
@@ -39,10 +38,5 @@ public class Connection {
         ACCEPTED,   // Both users are connected
         REJECTED,   // Receiver rejected the request
         WITHDRAWN   // Requester withdrew the request
-    }
-
-    @PreUpdate
-    public void preUpdate() {
-        this.updatedAt = LocalDateTime.now();
     }
 }

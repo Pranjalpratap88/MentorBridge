@@ -141,7 +141,7 @@ public class UserController {
 
     @PutMapping("/admin/{id}/toggle-lock")
     @org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<ApiResponse<UserDto>> toggleUserLock(@PathVariable Long id) {
+    public ResponseEntity<ApiResponse<UserDto>> toggleUserLock(@PathVariable String id) {
         try {
             UserDto user = userService.toggleUserLock(id);
             return ResponseEntity.ok(ApiResponse.success("User lock status updated", user));
@@ -152,7 +152,7 @@ public class UserController {
 
     @PutMapping("/admin/{id}/toggle-enable")
     @org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<ApiResponse<UserDto>> toggleUserEnable(@PathVariable Long id) {
+    public ResponseEntity<ApiResponse<UserDto>> toggleUserEnable(@PathVariable String id) {
         try {
             UserDto user = userService.toggleUserEnable(id);
             return ResponseEntity.ok(ApiResponse.success("User enable status updated", user));

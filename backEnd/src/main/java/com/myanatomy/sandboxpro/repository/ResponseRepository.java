@@ -1,15 +1,17 @@
 package com.myanatomy.sandboxpro.repository;
 
-import com.myanatomy.sandboxpro.model.Query;
 import com.myanatomy.sandboxpro.model.Response;
-import com.myanatomy.sandboxpro.model.User;
-import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.mongodb.repository.MongoRepository;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
 
 @Repository
-public interface ResponseRepository extends JpaRepository<Response, Long> {
-    List<Response> findByQueryOrderByCreatedAtDesc(Query query);
-    List<Response> findByMentorOrderByCreatedAtDesc(User mentor);
+public interface ResponseRepository extends MongoRepository<Response, String> {
+    List<Response> findByQueryIdOrderByCreatedAtDesc(String queryId);
+    List<Response> findByQueryIdOrderByCreatedAtAsc(String queryId);
+    List<Response> findByMentorIdOrderByCreatedAtDesc(String mentorId);
+    long countByQueryId(String queryId);
+    void deleteByQueryId(String queryId);
+    void deleteByMentorId(String mentorId);
 }

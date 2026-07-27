@@ -1,9 +1,8 @@
 package com.myanatomy.sandboxpro.repository;
 
 import com.myanatomy.sandboxpro.model.MentorActivity;
-import com.myanatomy.sandboxpro.model.User;
-import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.mongodb.repository.Aggregation;
+import org.springframework.data.mongodb.repository.MongoRepository;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
@@ -12,17 +11,22 @@ import java.util.List;
 import java.util.Optional;
 
 @Repository
-public interface MentorActivityRepository extends JpaRepository<MentorActivity, Long> {
+public interface MentorActivityRepository extends MongoRepository<MentorActivity, String> {
     
-    List<MentorActivity> findByMentorOrderByCreatedAtDesc(User mentor);
+    List<MentorActivity> findByMentorIdOrderByCreatedAtDesc(String mentorId);
     
-    List<MentorActivity> findByMentorAndActivityDateOrderByCreatedAtDesc(User mentor, LocalDate date);
+    List<MentorActivity> findByMentorIdAndActivityDateOrderByCreatedAtDesc(String mentorId, LocalDate date);
     
-    @Query("SELECT ma FROM MentorActivity ma WHERE ma.mentor = :mentor AND ma.activityType = :type AND ma.activityDate = :date")
-    Optional<MentorActivity> findDailyActivityBonus(@Param("mentor") User mentor, 
-                                                     @Param("type") MentorActivity.ActivityType type,
-                                                     @Param("date") LocalDate date);
+    Optional<MentorActivity> findByMentorIdAndActivityTypeAndActivityDate(
+        String mentorId, 
+        MentorActivity.ActivityType type,
+        LocalDate date);
     
-    @Query("SELECT SUM(ma.pointsEarned) FROM MentorActivity ma WHERE ma.mentor = :mentor AND ma.relatedEntityId = :queryId")
-    Integer getTotalPointsFromQuery(@Param("mentor") User mentor, @Param("queryId") Long queryId);
+    @Aggregation(pipeline = {
+        "{ $match: { 'mentorId': ?0, 'relatedEntityId': ?1 } }",
+        "{ $group: { _id: null, total: { $sum: '$pointsEarned' } } }"
+    })
+    Integer getTotalPointsFromQuery(@Param("mentorId") String mentorId, @Param("queryId") String queryId);
+    
+    void deleteByMentorId(String mentorId);
 }

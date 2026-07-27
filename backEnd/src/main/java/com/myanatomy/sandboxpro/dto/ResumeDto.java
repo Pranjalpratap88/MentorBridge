@@ -8,8 +8,8 @@ import java.util.List;
 
 @Data @NoArgsConstructor @AllArgsConstructor @Builder
 public class ResumeDto {
-    private Long id;
-    private Long ownerId;
+    private String id;
+    private String ownerId;
     private String ownerName;
     private String ownerRole;
     private String ownerCollege;

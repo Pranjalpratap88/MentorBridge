@@ -44,7 +44,7 @@ public class AdminController {
     }
 
     @GetMapping("/users/id/{userId}")
-    public ResponseEntity<ApiResponse<UserDto>> getUserById(@PathVariable Long userId) {
+    public ResponseEntity<ApiResponse<UserDto>> getUserById(@PathVariable String userId) {
         log.info("Admin requesting user by ID: {}", userId);
         UserDto user = adminService.getUserById(userId);
         return ResponseEntity.ok(ApiResponse.success("User fetched successfully", user));
@@ -69,28 +69,28 @@ public class AdminController {
     // ═══════════════════════════════════════════════════════════════
 
     @DeleteMapping("/users/{userId}")
-    public ResponseEntity<ApiResponse<Void>> deleteUser(@PathVariable Long userId) {
+    public ResponseEntity<ApiResponse<Void>> deleteUser(@PathVariable String userId) {
         log.warn("Admin attempting to delete user: {}", userId);
         adminService.deleteUser(userId);
         return ResponseEntity.ok(ApiResponse.success("User deleted successfully", null));
     }
 
     @PutMapping("/users/{userId}/lock")
-    public ResponseEntity<ApiResponse<Void>> lockAccount(@PathVariable Long userId) {
+    public ResponseEntity<ApiResponse<Void>> lockAccount(@PathVariable String userId) {
         log.warn("Admin attempting to lock user account: {}", userId);
         adminService.lockAccount(userId);
         return ResponseEntity.ok(ApiResponse.success("Account locked successfully", null));
     }
 
     @PutMapping("/users/{userId}/unlock")
-    public ResponseEntity<ApiResponse<Void>> unlockAccount(@PathVariable Long userId) {
+    public ResponseEntity<ApiResponse<Void>> unlockAccount(@PathVariable String userId) {
         log.info("Admin attempting to unlock user account: {}", userId);
         adminService.unlockAccount(userId);
         return ResponseEntity.ok(ApiResponse.success("Account unlocked successfully", null));
     }
 
     @PutMapping("/users/{userId}/verify-email")
-    public ResponseEntity<ApiResponse<Void>> verifyUserEmail(@PathVariable Long userId) {
+    public ResponseEntity<ApiResponse<Void>> verifyUserEmail(@PathVariable String userId) {
         log.info("Admin manually verifying email for user: {}", userId);
         adminService.verifyUserEmail(userId);
         return ResponseEntity.ok(ApiResponse.success("Email verified and account enabled successfully", null));

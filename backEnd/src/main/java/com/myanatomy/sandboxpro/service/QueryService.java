@@ -29,20 +29,20 @@ public interface QueryService {
     // ═══════════════════════════════════════════════════════════════
     
     QueryDto createQuery(QueryDto queryDto, String username);
-    QueryDto getQueryById(Long id, String username); // Added username for college verification
+    QueryDto getQueryById(String id, String username); // Added username for college verification
     List<QueryDto> getMyQueries(String username);
     List<QueryDto> getAssignedQueries(String username);
-    QueryDto toggleUpvote(Long queryId, String username);
+    QueryDto toggleUpvote(String queryId, String username);
     
     // ═══════════════════════════════════════════════════════════════
     // RESPONSE OPERATIONS
     // ═══════════════════════════════════════════════════════════════
     
-    ResponseDto submitResponse(Long queryId, ResponseDto responseDto, String mentorUsername);
-    void markAsBestAnswer(Long responseId, String studentUsername);
-    void rateResponse(Long responseId, Integer rating);
-    void markSatisfiedWithCommunityAnswer(Long queryId, String studentUsername);
-    void resendQueryToExpert(Long queryId, Long expertId, String studentUsername);
+    ResponseDto submitResponse(String queryId, ResponseDto responseDto, String mentorUsername);
+    void markAsBestAnswer(String responseId, String studentUsername);
+    void rateResponse(String responseId, Integer rating);
+    void markSatisfiedWithCommunityAnswer(String queryId, String studentUsername);
+    void resendQueryToExpert(String queryId, String expertId, String studentUsername);
     
     // ═══════════════════════════════════════════════════════════════
     // LEGACY/ADMIN METHODS (Global, not college-filtered)

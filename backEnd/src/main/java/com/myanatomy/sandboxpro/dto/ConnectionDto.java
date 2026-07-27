@@ -6,14 +6,14 @@ import java.time.LocalDateTime;
 
 @Data @NoArgsConstructor @AllArgsConstructor @Builder
 public class ConnectionDto {
-    private Long id;
-    private Long requesterId;
+    private String id;
+    private String requesterId;
     private String requesterName;
     private String requesterRole;
     private String requesterProfilePicture;
     private String requesterCollege;
     private String requesterCompany;
-    private Long receiverId;
+    private String receiverId;
     private String receiverName;
     private String receiverRole;
     private String receiverProfilePicture;

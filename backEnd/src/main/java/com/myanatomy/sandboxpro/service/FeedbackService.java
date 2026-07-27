@@ -27,9 +27,10 @@ public class FeedbackService {
 
     @Transactional
     public FeedbackDto submitFeedback(FeedbackDto feedbackDto, String username) {
-        User user = null;
+        String userId = null;
         if (username != null) {
-            user = userRepository.findByUsername(username).orElse(null);
+            User user = userRepository.findByUsername(username).orElse(null);
+            userId = user != null ? user.getId() : null;
         }
 
         if (feedbackDto.getRating() < 1 || feedbackDto.getRating() > 5) {
@@ -37,7 +38,7 @@ public class FeedbackService {
         }
 
         Feedback feedback = Feedback.builder()
-                .user(user)
+                .userId(userId)
                 .name(feedbackDto.getName())
                 .email(feedbackDto.getEmail())
                 .message(feedbackDto.getMessage())
@@ -75,14 +76,14 @@ public class FeedbackService {
                 .collect(Collectors.toList());
     }
 
-    public FeedbackDto getFeedbackById(Long id) {
+    public FeedbackDto getFeedbackById(String id) {
         Feedback feedback = feedbackRepository.findById(id)
                 .orElseThrow(() -> new AppException("Feedback not found", HttpStatus.NOT_FOUND));
         return toDto(feedback);
     }
 
     @Transactional
-    public FeedbackDto markAsReviewed(Long id, String adminNotes) {
+    public FeedbackDto markAsReviewed(String id, String adminNotes) {
         Feedback feedback = feedbackRepository.findById(id)
                 .orElseThrow(() -> new AppException("Feedback not found", HttpStatus.NOT_FOUND));
         feedback.setIsReviewed(true);
@@ -94,13 +95,13 @@ public class FeedbackService {
     }
 
     @Transactional
-    public FeedbackDto respondToFeedback(Long id, String response, String adminUsername) {
+    public FeedbackDto respondToFeedback(String id, String response, String adminUsername) {
         Feedback feedback = feedbackRepository.findById(id)
                 .orElseThrow(() -> new AppException("Feedback not found", HttpStatus.NOT_FOUND));
         User admin = userRepository.findByUsername(adminUsername)
                 .orElseThrow(() -> new AppException("Admin not found", HttpStatus.NOT_FOUND));
         feedback.setAdminResponse(response);
-        feedback.setRespondedBy(admin);
+        feedback.setRespondedById(admin.getId());
         feedback.setRespondedAt(LocalDateTime.now());
         feedback.setIsReviewed(true);
         feedback.setReviewedAt(LocalDateTime.now());
@@ -122,17 +123,29 @@ public class FeedbackService {
         if (user == null) {
             return List.of();
         }
-        return feedbackRepository.findByUserOrderByCreatedAtDesc(user).stream()
+        return feedbackRepository.findByUserIdOrderByCreatedAtDesc(user.getId()).stream()
                 .map(this::toDto)
                 .collect(Collectors.toList());
     }
 
     private FeedbackDto toDto(Feedback feedback) {
+        // Fetch user details if userId exists
+        User user = null;
+        if (feedback.getUserId() != null) {
+            user = userRepository.findById(feedback.getUserId()).orElse(null);
+        }
+        
+        // Fetch respondedBy user details if exists
+        User respondedBy = null;
+        if (feedback.getRespondedById() != null) {
+            respondedBy = userRepository.findById(feedback.getRespondedById()).orElse(null);
+        }
+        
         return FeedbackDto.builder()
                 .id(feedback.getId())
-                .userId(feedback.getUser() != null ? feedback.getUser().getId() : null)
-                .userName(feedback.getUser() != null ? feedback.getUser().getFullName() : null)
-                .userEmail(feedback.getUser() != null ? feedback.getUser().getEmail() : null)
+                .userId(feedback.getUserId())
+                .userName(user != null ? user.getFullName() : null)
+                .userEmail(user != null ? user.getEmail() : null)
                 .name(feedback.getName())
                 .email(feedback.getEmail())
                 .message(feedback.getMessage())
@@ -141,7 +154,7 @@ public class FeedbackService {
                 .isReviewed(feedback.getIsReviewed())
                 .adminNotes(feedback.getAdminNotes())
                 .adminResponse(feedback.getAdminResponse())
-                .respondedByName(feedback.getRespondedBy() != null ? feedback.getRespondedBy().getFullName() : null)
+                .respondedByName(respondedBy != null ? respondedBy.getFullName() : null)
                 .createdAt(feedback.getCreatedAt())
                 .reviewedAt(feedback.getReviewedAt())
                 .respondedAt(feedback.getRespondedAt())

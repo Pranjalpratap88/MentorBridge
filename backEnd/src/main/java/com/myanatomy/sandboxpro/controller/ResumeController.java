@@ -51,7 +51,7 @@ public class ResumeController {
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<ApiResponse<ResumeDto>> getById(@PathVariable Long id, Authentication auth) {
+    public ResponseEntity<ApiResponse<ResumeDto>> getById(@PathVariable String id, Authentication auth) {
         try {
             return ResponseEntity.ok(ApiResponse.success("Resume fetched",
                     resumeService.getResumeById(id, auth.getName())));
@@ -63,7 +63,7 @@ public class ResumeController {
     // ── Download PDF ──────────────────────────────────────────────────────────
 
     @GetMapping("/{id}/download")
-    public ResponseEntity<Resource> download(@PathVariable Long id, Authentication auth) {
+    public ResponseEntity<Resource> download(@PathVariable String id, Authentication auth) {
         try {
             Path filePath = resumeService.getFilePath(id, auth.getName());
             Resource resource = new UrlResource(filePath.toUri());
@@ -82,7 +82,7 @@ public class ResumeController {
 
     @PutMapping("/{id}/settings")
     public ResponseEntity<ApiResponse<ResumeDto>> updateSettings(
-            @PathVariable Long id,
+            @PathVariable String id,
             @RequestBody Map<String, Object> body,
             Authentication auth) {
         try {
@@ -101,7 +101,7 @@ public class ResumeController {
     }
 
     @PutMapping("/{id}/archive")
-    public ResponseEntity<ApiResponse<ResumeDto>> archive(@PathVariable Long id, Authentication auth) {
+    public ResponseEntity<ApiResponse<ResumeDto>> archive(@PathVariable String id, Authentication auth) {
         try {
             return ResponseEntity.ok(ApiResponse.success("Archived", resumeService.archiveResume(id, auth.getName())));
         } catch (Exception e) {
@@ -110,7 +110,7 @@ public class ResumeController {
     }
 
     @PutMapping("/{id}/restore")
-    public ResponseEntity<ApiResponse<ResumeDto>> restore(@PathVariable Long id, Authentication auth) {
+    public ResponseEntity<ApiResponse<ResumeDto>> restore(@PathVariable String id, Authentication auth) {
         try {
             return ResponseEntity.ok(ApiResponse.success("Restored", resumeService.restoreResume(id, auth.getName())));
         } catch (Exception e) {
@@ -119,7 +119,7 @@ public class ResumeController {
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<ApiResponse<Void>> delete(@PathVariable Long id, Authentication auth) {
+    public ResponseEntity<ApiResponse<Void>> delete(@PathVariable String id, Authentication auth) {
         try {
             resumeService.deleteResume(id, auth.getName());
             return ResponseEntity.ok(ApiResponse.success("Deleted", null));
@@ -140,7 +140,7 @@ public class ResumeController {
 
     @PostMapping("/{id}/reviews")
     public ResponseEntity<ApiResponse<ResumeReviewDto>> submitReview(
-            @PathVariable Long id,
+            @PathVariable String id,
             @RequestBody ResumeReviewDto dto,
             Authentication auth) {
         try {
@@ -153,7 +153,7 @@ public class ResumeController {
 
     @GetMapping("/{id}/reviews")
     public ResponseEntity<ApiResponse<List<ResumeReviewDto>>> getReviews(
-            @PathVariable Long id, Authentication auth) {
+            @PathVariable String id, Authentication auth) {
         try {
             return ResponseEntity.ok(ApiResponse.success("Reviews fetched",
                     resumeService.getReviewsForResume(id, auth.getName())));
@@ -172,7 +172,7 @@ public class ResumeController {
 
     @PostMapping("/reviews/{reviewId}/comments")
     public ResponseEntity<ApiResponse<ResumeCommentDto>> addComment(
-            @PathVariable Long reviewId,
+            @PathVariable String reviewId,
             @RequestBody Map<String, String> body,
             Authentication auth) {
         try {

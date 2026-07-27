@@ -487,14 +487,6 @@ const ResumeReview = () => {
   return (
     <div className="px-4 md:px-8 py-10 max-w-7xl mx-auto space-y-6">
       {/* Back button */}
-      <button
-        onClick={() => navigate(-1)}
-        className="flex items-center gap-2 text-[#9baad6] hover:text-primary transition-colors text-sm font-medium"
-      >
-        <span className="material-symbols-outlined text-lg">arrow_back</span>
-        Back
-      </button>
-
       {reviewSuccess && (
         <div className="p-4 bg-green-500/10 border border-green-500/20 rounded-xl text-green-400 text-sm">
           {reviewSuccess}

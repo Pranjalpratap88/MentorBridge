@@ -1,12 +1,12 @@
 package com.myanatomy.sandboxpro.model;
 
-import jakarta.persistence.*;
+import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.mapping.Document;
+import org.springframework.data.mongodb.core.index.Indexed;
 import lombok.*;
 import java.time.LocalDateTime;
-import java.util.List;
 
-@Entity
-@Table(name = "resume_reviews")
+@Document(collection = "resume_reviews")
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
@@ -14,37 +14,29 @@ import java.util.List;
 public class ResumeReviewEntity {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    private String id;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "resume_id", nullable = false)
-    private Resume resume;
+    @Indexed
+    private String resumeId;  // Reference to Resume
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "reviewer_id", nullable = false)
-    private User reviewer;
+    @Indexed
+    private String reviewerId;  // Reference to User
 
-    @Column(nullable = false, columnDefinition = "TEXT")
     private String overallFeedback;
 
     // Structured feedback sections
-    @Column(columnDefinition = "TEXT")
     private String strengthsFeedback;
 
-    @Column(columnDefinition = "TEXT")
     private String improvementsFeedback;
 
-    @Column(columnDefinition = "TEXT")
     private String formattingFeedback;
 
-    @Column(columnDefinition = "TEXT")
     private String contentFeedback;
 
     // Rating 1-5
     private Integer rating;
 
-    @Enumerated(EnumType.STRING)
+    @Indexed
     @Builder.Default
     private ReviewStatus status = ReviewStatus.SUBMITTED;
 
@@ -53,16 +45,10 @@ public class ResumeReviewEntity {
 
     private LocalDateTime updatedAt;
 
-    // Comments thread on this review
-    @OneToMany(mappedBy = "review", cascade = CascadeType.ALL, orphanRemoval = true)
-    private List<ResumeComment> comments;
+    // Note: comments will be stored in separate collection
+    // Use commentIds or query comments separately
 
     public enum ReviewStatus {
         SUBMITTED, ACKNOWLEDGED
-    }
-
-    @PreUpdate
-    public void preUpdate() {
-        this.updatedAt = LocalDateTime.now();
     }
 }

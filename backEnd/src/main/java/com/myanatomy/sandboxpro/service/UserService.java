@@ -19,8 +19,8 @@ public interface UserService {
                                       String industry, Integer minReputation,
                                       int limit);
     List<UserDto> getAllUsers();
-    UserDto toggleUserLock(Long userId);
-    UserDto toggleUserEnable(Long userId);
+    UserDto toggleUserLock(String userId);
+    UserDto toggleUserEnable(String userId);
     Map<String, Object> getAdminStats();
     
     // Self account management

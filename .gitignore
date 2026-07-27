@@ -162,10 +162,10 @@ junit.xml
 .github/workflows/cache/
 
 # ── Datasets (Large Files) ─────────────────────────────────────────────────────
-# Keep datasets folder structure but ignore large data files if needed
-# Uncomment if datasets are too large for GitHub
-# datasets/data/*.json
-# datasets/data/*.csv
+# Dataset files are now in backEnd/src/main/resources/static/datasets/
+# They will be included in the build and pushed to GitHub
+# Uncomment below if you want to exclude them (not recommended)
+# backEnd/src/main/resources/static/datasets/data/*.json
 
 # ── Security & Secrets ─────────────────────────────────────────────────────────
 *.pem

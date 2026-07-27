@@ -26,7 +26,7 @@ public interface MentorLevelService {
      * @return Updated mentor level info
      */
     MentorLevelDto awardMentorPoints(User mentor, MentorActivity.ActivityType activityType, 
-                                     Integer points, Long relatedEntityId, String description);
+                                     Integer points, String relatedEntityId, String description);
     
     /**
      * Get mentor level information for a user
@@ -56,5 +56,5 @@ public interface MentorLevelService {
     /**
      * Check and enforce maximum points per query (20 points)
      */
-    Boolean canAwardPointsForQuery(User mentor, Long queryId, Integer newPoints);
+    Boolean canAwardPointsForQuery(User mentor, String queryId, Integer newPoints);
 }

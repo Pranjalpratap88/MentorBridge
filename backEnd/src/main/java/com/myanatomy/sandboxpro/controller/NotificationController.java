@@ -38,7 +38,7 @@ public class NotificationController {
 
     @PutMapping("/{id}/read")
     public ResponseEntity<ApiResponse<Void>> markAsRead(
-            @PathVariable Long id, Authentication auth) {
+            @PathVariable String id, Authentication auth) {
         notificationService.markAsRead(id, auth.getName());
         return ResponseEntity.ok(ApiResponse.success("Marked as read", null));
     }

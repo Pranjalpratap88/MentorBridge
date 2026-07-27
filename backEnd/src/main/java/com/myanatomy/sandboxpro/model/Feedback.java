@@ -1,53 +1,43 @@
 package com.myanatomy.sandboxpro.model;
 
-import jakarta.persistence.*;
+import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.mapping.Document;
+import org.springframework.data.mongodb.core.index.Indexed;
 import lombok.*;
 import java.time.LocalDateTime;
 
-@Entity
-@Table(name = "feedback")
+@Document(collection = "feedback")
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
 public class Feedback {
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    private String id;
 
-    @ManyToOne
-    @JoinColumn(name = "user_id")
-    private User user;
+    @Indexed
+    private String userId;  // Reference to User (optional)
 
-    @Column(nullable = false)
     private String name;
 
-    @Column(nullable = false)
+    @Indexed
     private String email;
 
-    @Column(nullable = false, columnDefinition = "TEXT")
     private String message;
 
-    @Column(nullable = false)
     private Integer rating; // 1-5 stars
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    @Indexed
     private FeedbackCategory category;
 
     @Builder.Default
-    @Column(nullable = false, columnDefinition = "BOOLEAN DEFAULT FALSE")
     private Boolean isReviewed = false;
 
-    @Column(columnDefinition = "TEXT")
     private String adminNotes;
 
-    @Column(columnDefinition = "TEXT")
     private String adminResponse; // Public response sent back to user
 
-    @ManyToOne
-    @JoinColumn(name = "responded_by_id")
-    private User respondedBy;
+    private String respondedById;  // Reference to User (admin)
 
     @Builder.Default
     private LocalDateTime createdAt = LocalDateTime.now();

@@ -1,34 +1,31 @@
 package com.myanatomy.sandboxpro.model;
 
-import jakarta.persistence.*;
+import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.mapping.Document;
+import org.springframework.data.mongodb.core.index.Indexed;
 import lombok.*;
 import java.time.LocalDateTime;
 
-@Entity
-@Table(name = "otp_verifications")
+@Document(collection = "otp_verifications")
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
 public class OtpVerification {
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    private String id;
 
-    @Column(nullable = false)
+    @Indexed
     private String email;
 
-    @Column(nullable = false)
     private String otp;
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    @Indexed
     private OtpType type; // EMAIL_VERIFICATION, PASSWORD_RESET
 
     @Builder.Default
     private LocalDateTime createdAt = LocalDateTime.now();
 
-    @Column(nullable = false)
     private LocalDateTime expiryTime;
 
     @Builder.Default

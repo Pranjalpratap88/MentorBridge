@@ -5,9 +5,9 @@ import java.time.LocalDateTime;
 
 @Data @NoArgsConstructor @AllArgsConstructor @Builder
 public class ResumeCommentDto {
-    private Long id;
-    private Long reviewId;
-    private Long authorId;
+    private String id;
+    private String reviewId;
+    private String authorId;
     private String authorName;
     private String authorRole;
     private String authorProfilePicture;

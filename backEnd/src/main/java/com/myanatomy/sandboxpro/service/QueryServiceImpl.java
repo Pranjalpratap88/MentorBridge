@@ -64,7 +64,7 @@ public class QueryServiceImpl implements QueryService {
                 .title(queryDto.getTitle())
                 .content(queryDto.getContent())
                 .tags(queryDto.getTags())
-                .student(student)
+                .studentId(student.getId())
                 .college(studentCollege) // Auto-set from student's college
                 .status(QueryStatus.OPEN)
                 .targetRole(queryDto.getTargetRole())
@@ -74,14 +74,14 @@ public class QueryServiceImpl implements QueryService {
                 .satisfiedWithCommunityAnswer(false);
 
         // Single assignedToId (legacy) takes priority; otherwise use first of assignedToIds
-        Long singleAssignedId = queryDto.getAssignedToId();
+        String singleAssignedId = queryDto.getAssignedToId();
         if (singleAssignedId == null && queryDto.getAssignedToIds() != null && !queryDto.getAssignedToIds().isEmpty()) {
             singleAssignedId = queryDto.getAssignedToIds().get(0);
         }
         if (singleAssignedId != null) {
             User assignedTo = userRepository.findById(singleAssignedId)
                     .orElseThrow(() -> new AppException("Assigned user not found"));
-            builder.assignedTo(assignedTo);
+            builder.assignedToId(assignedTo.getId());
         }
 
         Query query = builder.build();
@@ -102,19 +102,19 @@ public class QueryServiceImpl implements QueryService {
         Query savedQuery = queryRepository.save(query);
 
         // Notify the single assigned user (if any)
-        if (savedQuery.getAssignedTo() != null) {
+        if (savedQuery.getAssignedToId() != null) {
             notificationService.createPrivateQueryNotification(
-                    savedQuery.getAssignedTo(), student,
+                    savedQuery.getAssignedToId(), student.getId(),
                     savedQuery.getId(), savedQuery.getTitle());
         }
 
         // Notify additional recipients (assignedToIds beyond the first)
         if (queryDto.getAssignedToIds() != null && queryDto.getAssignedToIds().size() > 1) {
             for (int i = 1; i < queryDto.getAssignedToIds().size(); i++) {
-                Long recipientId = queryDto.getAssignedToIds().get(i);
+                String recipientId = queryDto.getAssignedToIds().get(i);
                 userRepository.findById(recipientId).ifPresent(recipient ->
                     notificationService.createQueryAssignedNotification(
-                            recipient, student, savedQuery.getId(), savedQuery.getTitle())
+                            recipientId, student.getId(), savedQuery.getId(), savedQuery.getTitle())
                 );
             }
         }
@@ -145,7 +145,7 @@ public class QueryServiceImpl implements QueryService {
     }
 
     @Override
-    public QueryDto getQueryById(Long id, String username) {
+    public QueryDto getQueryById(String id, String username) {
         Query query = queryRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Query not found"));
         
@@ -156,7 +156,7 @@ public class QueryServiceImpl implements QueryService {
         // Allow access if: same college, or user is admin, or user is the query author
         if (!query.getCollege().equals(user.getCollege()) && 
             user.getUserRole() != UserRole.ADMIN && 
-            !query.getStudent().getId().equals(user.getId())) {
+            !query.getStudentId().equals(user.getId())) {
             throw new AppException("Access denied: Query is from a different college", HttpStatus.FORBIDDEN);
         }
         
@@ -167,7 +167,7 @@ public class QueryServiceImpl implements QueryService {
     public List<QueryDto> getMyQueries(String username) {
         User student = userRepository.findByUsername(username)
                 .orElseThrow(() -> new RuntimeException("User not found"));
-        return queryRepository.findByStudentOrderByCreatedAtDesc(student).stream()
+        return queryRepository.findByStudentIdOrderByCreatedAtDesc(student.getId()).stream()
                 .map(this::mapToQueryDto)
                 .collect(Collectors.toList());
     }
@@ -176,7 +176,7 @@ public class QueryServiceImpl implements QueryService {
     public List<QueryDto> getAssignedQueries(String username) {
         User user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new RuntimeException("User not found"));
-        return queryRepository.findByAssignedToOrderByCreatedAtDesc(user).stream()
+        return queryRepository.findByAssignedToIdOrderByCreatedAtDesc(user.getId()).stream()
                 .map(this::mapToQueryDto)
                 .collect(Collectors.toList());
     }
@@ -269,7 +269,7 @@ public class QueryServiceImpl implements QueryService {
 
     @Override
     @Transactional
-    public ResponseDto submitResponse(Long queryId, ResponseDto responseDto, String mentorUsername) {
+    public ResponseDto submitResponse(String queryId, ResponseDto responseDto, String mentorUsername) {
         Query query = queryRepository.findById(queryId)
                 .orElseThrow(() -> new RuntimeException("Query not found"));
 
@@ -295,7 +295,7 @@ public class QueryServiceImpl implements QueryService {
         }
 
         // VALIDATION 3: Students cannot reply to their own queries (optional but recommended)
-        if (query.getStudent().getId().equals(mentor.getId())) {
+        if (query.getStudentId().equals(mentor.getId())) {
             throw new AppException(
                 "You cannot respond to your own query", 
                 HttpStatus.BAD_REQUEST
@@ -304,8 +304,8 @@ public class QueryServiceImpl implements QueryService {
 
         Response response = Response.builder()
                 .content(responseDto.getContent())
-                .query(query)
-                .mentor(mentor)
+                .queryId(query.getId())
+                .mentorId(mentor.getId())
                 .isCommunityResponse(responseDto.getIsCommunityResponse() != null
                         ? responseDto.getIsCommunityResponse() : false)
                 .build();
@@ -331,9 +331,9 @@ public class QueryServiceImpl implements QueryService {
         userRepository.save(mentor);
 
         // Notify the query author that they got a response
-        if (!query.getStudent().getId().equals(mentor.getId())) {
+        if (!query.getStudentId().equals(mentor.getId())) {
             notificationService.createResponseNotification(
-                    query.getStudent(), mentor, query.getId(), query.getTitle());
+                    query.getStudentId(), mentor.getId(), query.getId(), query.getTitle());
         }
 
         return mapToResponseDto(savedResponse);
@@ -341,26 +341,34 @@ public class QueryServiceImpl implements QueryService {
 
     @Override
     @Transactional
-    public void markAsBestAnswer(Long responseId, String studentUsername) {
+    public void markAsBestAnswer(String responseId, String studentUsername) {
         Response response = responseRepository.findById(responseId)
                 .orElseThrow(() -> new RuntimeException("Response not found"));
 
-        if (!response.getQuery().getStudent().getUsername().equals(studentUsername)) {
+        Query query = queryRepository.findById(response.getQueryId())
+                .orElseThrow(() -> new RuntimeException("Query not found"));
+        
+        User student = userRepository.findById(query.getStudentId())
+                .orElseThrow(() -> new RuntimeException("Student not found"));
+
+        if (!student.getUsername().equals(studentUsername)) {
             throw new AppException("Only the student who asked the query can mark the best answer");
         }
 
         response.setIsBestAnswer(true);
-        response.getQuery().setStatus(QueryStatus.RESOLVED);
+        query.setStatus(QueryStatus.RESOLVED);
 
         // Award mentor points for best answer (+10 points)
-        User mentor = response.getMentor();
+        User mentor = userRepository.findById(response.getMentorId())
+                .orElseThrow(() -> new RuntimeException("Mentor not found"));
+        
         if (mentor.getUserRole() == UserRole.SENIOR_STUDENT || mentor.getUserRole() == UserRole.ALUMNI) {
             mentorLevelService.awardMentorPoints(
                 mentor,
                 com.myanatomy.sandboxpro.model.MentorActivity.ActivityType.BEST_ANSWER,
                 10,
-                response.getQuery().getId(),
-                "Best answer for query: " + response.getQuery().getTitle()
+                query.getId(),
+                "Best answer for query: " + query.getTitle()
             );
         }
 
@@ -368,29 +376,30 @@ public class QueryServiceImpl implements QueryService {
         mentor.setReputationPoints(mentor.getReputationPoints() + 50);
 
         responseRepository.save(response);
-        queryRepository.save(response.getQuery());
+        queryRepository.save(query);
         userRepository.save(mentor);
 
         // Notify the responder their answer was marked best
-        User student = response.getQuery().getStudent();
         notificationService.createBestAnswerNotification(
-                mentor, student, response.getQuery().getId(), response.getQuery().getTitle());
+                mentor.getId(), student.getId(), query.getId(), query.getTitle());
     }
 
     @Override
     @Transactional
-    public void rateResponse(Long responseId, Integer rating) {
+    public void rateResponse(String responseId, Integer rating) {
         Response response = responseRepository.findById(responseId)
                 .orElseThrow(() -> new RuntimeException("Response not found"));
         
         // Award mentor points if student likes the response (rating 4 or 5)
-        User mentor = response.getMentor();
+        User mentor = userRepository.findById(response.getMentorId())
+                .orElseThrow(() -> new RuntimeException("Mentor not found"));
+        
         if (rating >= 4 && (mentor.getUserRole() == UserRole.SENIOR_STUDENT || mentor.getUserRole() == UserRole.ALUMNI)) {
             mentorLevelService.awardMentorPoints(
                 mentor,
                 com.myanatomy.sandboxpro.model.MentorActivity.ActivityType.RESPONSE_LIKED,
                 5,
-                response.getQuery().getId(),
+                response.getQueryId(),
                 "Response liked (rating: " + rating + ")"
             );
         }
@@ -401,11 +410,14 @@ public class QueryServiceImpl implements QueryService {
 
     @Override
     @Transactional
-    public void markSatisfiedWithCommunityAnswer(Long queryId, String studentUsername) {
+    public void markSatisfiedWithCommunityAnswer(String queryId, String studentUsername) {
         Query query = queryRepository.findById(queryId)
                 .orElseThrow(() -> new RuntimeException("Query not found"));
 
-        if (!query.getStudent().getUsername().equals(studentUsername)) {
+        User student = userRepository.findById(query.getStudentId())
+                .orElseThrow(() -> new RuntimeException("Student not found"));
+
+        if (!student.getUsername().equals(studentUsername)) {
             throw new AppException("Only the query author can mark satisfaction");
         }
 
@@ -416,38 +428,40 @@ public class QueryServiceImpl implements QueryService {
 
     @Override
     @Transactional
-    public void resendQueryToExpert(Long queryId, Long expertId, String studentUsername) {
+    public void resendQueryToExpert(String queryId, String expertId, String studentUsername) {
         Query query = queryRepository.findById(queryId)
                 .orElseThrow(() -> new RuntimeException("Query not found"));
 
-        if (!query.getStudent().getUsername().equals(studentUsername)) {
+        User student = userRepository.findById(query.getStudentId())
+                .orElseThrow(() -> new RuntimeException("Student not found"));
+
+        if (!student.getUsername().equals(studentUsername)) {
             throw new AppException("Only the query author can reassign the query");
         }
 
         User expert = userRepository.findById(expertId)
                 .orElseThrow(() -> new RuntimeException("Expert not found"));
 
-        query.setAssignedTo(expert);
+        query.setAssignedToId(expert.getId());
         query.setSatisfiedWithCommunityAnswer(false);
         query.setStatus(QueryStatus.OPEN);
         queryRepository.save(query);
 
         // Notify the expert
-        User student = query.getStudent();
         notificationService.createQueryAssignedNotification(
-                expert, student, query.getId(), query.getTitle());
+                expert.getId(), student.getId(), query.getId(), query.getTitle());
     }
 
     @Override
     @Transactional
-    public QueryDto toggleUpvote(Long queryId, String username) {
+    public QueryDto toggleUpvote(String queryId, String username) {
         Query query = queryRepository.findById(queryId)
                 .orElseThrow(() -> new RuntimeException("Query not found"));
         User user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new RuntimeException("User not found"));
 
         String ids = query.getUpvotedByIds() != null ? query.getUpvotedByIds() : "";
-        String userId = String.valueOf(user.getId());
+        String userId = user.getId(); // Already a String in MongoDB
         boolean alreadyUpvoted = ids.contains("," + userId + ",") ||
                 ids.startsWith(userId + ",") ||
                 ids.endsWith("," + userId) ||
@@ -473,17 +487,33 @@ public class QueryServiceImpl implements QueryService {
     }
 
     private QueryDto mapToQueryDtoForUser(Query query, User currentUser) {
-        int responseCount = query.getResponses() != null ? query.getResponses().size() : 0;
+        // Count responses from repository
+        int responseCount = (int) responseRepository.countByQueryId(query.getId());
         int upvotes = query.getUpvoteCount() != null ? query.getUpvoteCount() : 0;
         boolean hasUpvoted = false;
         if (currentUser != null && query.getUpvotedByIds() != null) {
-            String uid = String.valueOf(currentUser.getId());
+            String uid = currentUser.getId(); // Already a String in MongoDB
             String ids = query.getUpvotedByIds();
             hasUpvoted = ids.contains("," + uid + ",") ||
                     ids.startsWith(uid + ",") ||
                     ids.endsWith("," + uid) ||
                     ids.equals(uid);
         }
+        
+        // Fetch student details
+        User student = userRepository.findById(query.getStudentId())
+                .orElse(null);
+        
+        // Fetch assignedTo details if present
+        User assignedTo = null;
+        if (query.getAssignedToId() != null) {
+            assignedTo = userRepository.findById(query.getAssignedToId())
+                    .orElse(null);
+        }
+        
+        // Fetch responses
+        List<Response> responses = responseRepository.findByQueryIdOrderByCreatedAtAsc(query.getId());
+        
         return QueryDto.builder()
                 .id(query.getId())
                 .title(query.getTitle())
@@ -491,11 +521,11 @@ public class QueryServiceImpl implements QueryService {
                 .tags(query.getTags())
                 .college(query.getCollege())
                 .status(query.getStatus())
-                .studentId(query.getStudent().getId())
-                .studentName(query.getStudent().getFullName())
-                .studentProfilePicture(query.getStudent().getProfilePicture())
-                .assignedToId(query.getAssignedTo() != null ? query.getAssignedTo().getId() : null)
-                .assignedToName(query.getAssignedTo() != null ? query.getAssignedTo().getFullName() : null)
+                .studentId(student != null ? student.getId() : null)
+                .studentName(student != null ? student.getFullName() : null)
+                .studentProfilePicture(student != null ? student.getProfilePicture() : null)
+                .assignedToId(assignedTo != null ? assignedTo.getId() : null)
+                .assignedToName(assignedTo != null ? assignedTo.getFullName() : null)
                 .targetRole(query.getTargetRole())
                 .targetRoles(query.getTargetRoles())
                 .popularCount(query.getPopularCount())
@@ -505,23 +535,25 @@ public class QueryServiceImpl implements QueryService {
                 .satisfiedWithCommunityAnswer(query.getSatisfiedWithCommunityAnswer())
                 .createdAt(query.getCreatedAt())
                 .responseCount(responseCount)
-                .responses(query.getResponses() != null ?
-                        query.getResponses().stream().map(this::mapToResponseDto).collect(Collectors.toList()) : null)
+                .responses(responses != null ?
+                        responses.stream().map(this::mapToResponseDto).collect(Collectors.toList()) : null)
                 .build();
     }
 
     private ResponseDto mapToResponseDto(Response response) {
-        User mentor = response.getMentor();
-        String mentorRole = mentor.getUserRole() != null ? mentor.getUserRole().name() : null;
-        String mentorCompany = mentor.getCurrentCompany();
+        User mentor = userRepository.findById(response.getMentorId())
+                .orElse(null);
+        
+        String mentorRole = mentor != null && mentor.getUserRole() != null ? mentor.getUserRole().name() : null;
+        String mentorCompany = mentor != null ? mentor.getCurrentCompany() : null;
 
         return ResponseDto.builder()
                 .id(response.getId())
                 .content(response.getContent())
-                .queryId(response.getQuery().getId())
-                .mentorId(mentor.getId())
-                .mentorName(mentor.getFullName())
-                .mentorProfilePicture(mentor.getProfilePicture())
+                .queryId(response.getQueryId())
+                .mentorId(mentor != null ? mentor.getId() : null)
+                .mentorName(mentor != null ? mentor.getFullName() : null)
+                .mentorProfilePicture(mentor != null ? mentor.getProfilePicture() : null)
                 .mentorRole(mentorRole)
                 .mentorCompany(mentorCompany)
                 .isBestAnswer(response.getIsBestAnswer())

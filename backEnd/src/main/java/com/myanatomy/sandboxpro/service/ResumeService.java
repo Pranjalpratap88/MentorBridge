@@ -54,7 +54,7 @@ public class ResumeService {
         Files.copy(file.getInputStream(), filePath, StandardCopyOption.REPLACE_EXISTING);
 
         Resume resume = Resume.builder()
-                .owner(owner)
+                .ownerId(owner.getId())
                 .originalFileName(file.getOriginalFilename())
                 .storedFileName(storedName)
                 .filePath(filePath.toString())
@@ -74,11 +74,11 @@ public class ResumeService {
 
     public List<ResumeDto> getMyResumes(String username) {
         User owner = findUser(username);
-        return resumeRepository.findByOwnerAndStatusNotOrderByUploadedAtDesc(owner, ResumeStatus.DELETED)
+        return resumeRepository.findByOwnerIdAndStatusNotOrderByUploadedAtDesc(owner.getId(), ResumeStatus.DELETED)
                 .stream().map(r -> toDto(r, false)).collect(Collectors.toList());
     }
 
-    public ResumeDto getResumeById(Long id, String username) {
+    public ResumeDto getResumeById(String id, String username) {
         Resume resume = findResume(id);
         User requester = findUser(username);
         assertCanView(resume, requester);
@@ -88,7 +88,7 @@ public class ResumeService {
     // ── Update settings ───────────────────────────────────────────────────────
 
     @Transactional
-    public ResumeDto updateResumeSettings(Long id, String title, String visibleToRoles,
+    public ResumeDto updateResumeSettings(String id, String title, String visibleToRoles,
                                            String visibleToUserIds, Boolean reviewRequestOpen,
                                            String reviewNote, String username) {
         Resume resume = findResume(id);
@@ -104,7 +104,7 @@ public class ResumeService {
     }
 
     @Transactional
-    public ResumeDto archiveResume(Long id, String username) {
+    public ResumeDto archiveResume(String id, String username) {
         Resume resume = findResume(id);
         assertOwner(resume, username);
         resume.setStatus(ResumeStatus.ARCHIVED);
@@ -113,7 +113,7 @@ public class ResumeService {
     }
 
     @Transactional
-    public ResumeDto restoreResume(Long id, String username) {
+    public ResumeDto restoreResume(String id, String username) {
         Resume resume = findResume(id);
         assertOwner(resume, username);
         resume.setStatus(ResumeStatus.ACTIVE);
@@ -121,7 +121,7 @@ public class ResumeService {
     }
 
     @Transactional
-    public void deleteResume(Long id, String username) throws IOException {
+    public void deleteResume(String id, String username) throws IOException {
         Resume resume = findResume(id);
         assertOwner(resume, username);
         // Delete file from disk
@@ -132,14 +132,14 @@ public class ResumeService {
 
     // ── Download ──────────────────────────────────────────────────────────────
 
-    public Path getFilePath(Long id, String username) {
+    public Path getFilePath(String id, String username) {
         Resume resume = findResume(id);
         User requester = findUser(username);
         assertCanView(resume, requester);
         return Paths.get(resume.getFilePath());
     }
 
-    public String getOriginalFileName(Long id) {
+    public String getOriginalFileName(String id) {
         return findResume(id).getOriginalFileName();
     }
 
@@ -150,7 +150,7 @@ public class ResumeService {
         String role = reviewer.getUserRole().name();
         return resumeRepository.findOpenForReviewByRole(role)
                 .stream()
-                .filter(r -> !r.getOwner().getId().equals(reviewer.getId()))
+                .filter(r -> !r.getOwnerId().equals(reviewer.getId()))
                 .filter(r -> canView(r, reviewer))
                 .map(r -> toDto(r, false))
                 .collect(Collectors.toList());
@@ -159,16 +159,16 @@ public class ResumeService {
     // ── Reviews ───────────────────────────────────────────────────────────────
 
     @Transactional
-    public ResumeReviewDto submitReview(Long resumeId, ResumeReviewDto dto, String reviewerUsername) {
+    public ResumeReviewDto submitReview(String resumeId, ResumeReviewDto dto, String reviewerUsername) {
         Resume resume = findResume(resumeId);
         User reviewer = findUser(reviewerUsername);
 
-        if (resume.getOwner().getId().equals(reviewer.getId()))
+        if (resume.getOwnerId().equals(reviewer.getId()))
             throw new AppException("You cannot review your own resume", HttpStatus.BAD_REQUEST);
         assertCanView(resume, reviewer);
 
         // Check if already reviewed — update instead
-        ResumeReviewEntity existing = reviewRepository.findByResumeAndReviewer(resume, reviewer).orElse(null);
+        ResumeReviewEntity existing = reviewRepository.findByResumeIdAndReviewerId(resumeId, reviewer.getId()).orElse(null);
 
         ResumeReviewEntity review;
         if (existing != null) {
@@ -181,8 +181,8 @@ public class ResumeService {
             review = reviewRepository.save(existing);
         } else {
             review = ResumeReviewEntity.builder()
-                    .resume(resume)
-                    .reviewer(reviewer)
+                    .resumeId(resumeId)
+                    .reviewerId(reviewer.getId())
                     .overallFeedback(dto.getOverallFeedback())
                     .strengthsFeedback(dto.getStrengthsFeedback())
                     .improvementsFeedback(dto.getImprovementsFeedback())
@@ -198,43 +198,47 @@ public class ResumeService {
 
             // Notify resume owner
             notificationService.createResumeReviewNotification(
-                    resume.getOwner(), reviewer, resumeId, resume.getTitle());
+                    resume.getOwnerId(), reviewer.getId(), resumeId, resume.getTitle());
         }
 
         return toReviewDto(review, true);
     }
 
-    public List<ResumeReviewDto> getReviewsForResume(Long resumeId, String username) {
+    public List<ResumeReviewDto> getReviewsForResume(String resumeId, String username) {
         Resume resume = findResume(resumeId);
         User requester = findUser(username);
         assertCanView(resume, requester);
-        return reviewRepository.findByResumeOrderByCreatedAtDesc(resume)
+        return reviewRepository.findByResumeIdOrderByCreatedAtDesc(resumeId)
                 .stream().map(r -> toReviewDto(r, true)).collect(Collectors.toList());
     }
 
     public List<ResumeReviewDto> getMyReviews(String username) {
         User reviewer = findUser(username);
-        return reviewRepository.findByReviewerOrderByCreatedAtDesc(reviewer)
+        return reviewRepository.findByReviewerIdOrderByCreatedAtDesc(reviewer.getId())
                 .stream().map(r -> toReviewDto(r, false)).collect(Collectors.toList());
     }
 
     // ── Comments ──────────────────────────────────────────────────────────────
 
     @Transactional
-    public ResumeCommentDto addComment(Long reviewId, String content, String username) {
+    public ResumeCommentDto addComment(String reviewId, String content, String username) {
         ResumeReviewEntity review = reviewRepository.findById(reviewId)
                 .orElseThrow(() -> new AppException("Review not found", HttpStatus.NOT_FOUND));
+        
+        Resume resume = resumeRepository.findById(review.getResumeId())
+                .orElseThrow(() -> new AppException("Resume not found", HttpStatus.NOT_FOUND));
+        
         User author = findUser(username);
 
         // Only resume owner or reviewer can comment
-        boolean isOwner = review.getResume().getOwner().getId().equals(author.getId());
-        boolean isReviewer = review.getReviewer().getId().equals(author.getId());
+        boolean isOwner = resume.getOwnerId().equals(author.getId());
+        boolean isReviewer = review.getReviewerId().equals(author.getId());
         if (!isOwner && !isReviewer)
             throw new AppException("You cannot comment on this review", HttpStatus.FORBIDDEN);
 
         ResumeComment comment = ResumeComment.builder()
-                .review(review)
-                .author(author)
+                .reviewId(reviewId)
+                .authorId(author.getId())
                 .content(content)
                 .build();
 
@@ -248,13 +252,15 @@ public class ResumeService {
                 .orElseThrow(() -> new AppException("User not found", HttpStatus.NOT_FOUND));
     }
 
-    private Resume findResume(Long id) {
+    private Resume findResume(String id) {
         return resumeRepository.findById(id)
                 .orElseThrow(() -> new AppException("Resume not found", HttpStatus.NOT_FOUND));
     }
 
     private void assertOwner(Resume resume, String username) {
-        if (!resume.getOwner().getUsername().equals(username))
+        User owner = userRepository.findById(resume.getOwnerId())
+                .orElseThrow(() -> new AppException("Owner not found", HttpStatus.NOT_FOUND));
+        if (!owner.getUsername().equals(username))
             throw new AppException("Access denied", HttpStatus.FORBIDDEN);
     }
 
@@ -265,7 +271,7 @@ public class ResumeService {
 
     private boolean canView(Resume resume, User requester) {
         // Owner can always view
-        if (resume.getOwner().getId().equals(requester.getId())) return true;
+        if (resume.getOwnerId().equals(requester.getId())) return true;
         // Deleted resumes not visible
         if (resume.getStatus() == ResumeStatus.DELETED) return false;
 
@@ -275,9 +281,7 @@ public class ResumeService {
         // Check specific user IDs
         if (userIds != null && !userIds.isBlank()) {
             for (String idStr : userIds.split(",")) {
-                try {
-                    if (Long.parseLong(idStr.trim()) == requester.getId()) return true;
-                } catch (NumberFormatException ignored) {}
+                if (idStr.trim().equals(requester.getId())) return true;
             }
         }
 
@@ -301,14 +305,25 @@ public class ResumeService {
     // ── Mappers ───────────────────────────────────────────────────────────────
 
     private ResumeDto toDto(Resume r, boolean includeReviews) {
-        int reviewCount = r.getReviews() != null ? r.getReviews().size() : 0;
+        // Fetch owner details
+        User owner = userRepository.findById(r.getOwnerId())
+                .orElse(null);
+        
+        // Count reviews from repository
+        int reviewCount = (int) reviewRepository.countByResumeId(r.getId());
+        
+        // Fetch reviews if needed
+        List<ResumeReviewEntity> reviews = includeReviews 
+                ? reviewRepository.findByResumeIdOrderByCreatedAtDesc(r.getId())
+                : null;
+        
         return ResumeDto.builder()
                 .id(r.getId())
-                .ownerId(r.getOwner().getId())
-                .ownerName(r.getOwner().getFullName())
-                .ownerRole(r.getOwner().getUserRole() != null ? r.getOwner().getUserRole().name() : null)
-                .ownerCollege(r.getOwner().getCollege())
-                .ownerProfilePicture(r.getOwner().getProfilePicture())
+                .ownerId(owner != null ? owner.getId() : null)
+                .ownerName(owner != null ? owner.getFullName() : null)
+                .ownerRole(owner != null && owner.getUserRole() != null ? owner.getUserRole().name() : null)
+                .ownerCollege(owner != null ? owner.getCollege() : null)
+                .ownerProfilePicture(owner != null ? owner.getProfilePicture() : null)
                 .originalFileName(r.getOriginalFileName())
                 .title(r.getTitle())
                 .fileSizeBytes(r.getFileSizeBytes())
@@ -319,22 +334,35 @@ public class ResumeService {
                 .reviewNote(r.getReviewNote())
                 .uploadedAt(r.getUploadedAt())
                 .reviewCount(reviewCount)
-                .reviews(includeReviews && r.getReviews() != null
-                        ? r.getReviews().stream().map(rv -> toReviewDto(rv, true)).collect(Collectors.toList())
+                .reviews(reviews != null
+                        ? reviews.stream().map(rv -> toReviewDto(rv, true)).collect(Collectors.toList())
                         : null)
                 .build();
     }
 
     private ResumeReviewDto toReviewDto(ResumeReviewEntity rv, boolean includeComments) {
+        // Fetch resume details
+        Resume resume = resumeRepository.findById(rv.getResumeId())
+                .orElse(null);
+        
+        // Fetch reviewer details
+        User reviewer = userRepository.findById(rv.getReviewerId())
+                .orElse(null);
+        
+        // Fetch comments if needed
+        List<ResumeComment> comments = includeComments 
+                ? commentRepository.findByReviewIdOrderByCreatedAtAsc(rv.getId())
+                : null;
+        
         return ResumeReviewDto.builder()
                 .id(rv.getId())
-                .resumeId(rv.getResume().getId())
-                .resumeTitle(rv.getResume().getTitle())
-                .reviewerId(rv.getReviewer().getId())
-                .reviewerName(rv.getReviewer().getFullName())
-                .reviewerRole(rv.getReviewer().getUserRole() != null ? rv.getReviewer().getUserRole().name() : null)
-                .reviewerCompany(rv.getReviewer().getCurrentCompany())
-                .reviewerProfilePicture(rv.getReviewer().getProfilePicture())
+                .resumeId(resume != null ? resume.getId() : null)
+                .resumeTitle(resume != null ? resume.getTitle() : null)
+                .reviewerId(reviewer != null ? reviewer.getId() : null)
+                .reviewerName(reviewer != null ? reviewer.getFullName() : null)
+                .reviewerRole(reviewer != null && reviewer.getUserRole() != null ? reviewer.getUserRole().name() : null)
+                .reviewerCompany(reviewer != null ? reviewer.getCurrentCompany() : null)
+                .reviewerProfilePicture(reviewer != null ? reviewer.getProfilePicture() : null)
                 .overallFeedback(rv.getOverallFeedback())
                 .strengthsFeedback(rv.getStrengthsFeedback())
                 .improvementsFeedback(rv.getImprovementsFeedback())
@@ -344,20 +372,24 @@ public class ResumeService {
                 .status(rv.getStatus())
                 .createdAt(rv.getCreatedAt())
                 .updatedAt(rv.getUpdatedAt())
-                .comments(includeComments && rv.getComments() != null
-                        ? rv.getComments().stream().map(this::toCommentDto).collect(Collectors.toList())
+                .comments(comments != null
+                        ? comments.stream().map(this::toCommentDto).collect(Collectors.toList())
                         : null)
                 .build();
     }
 
     private ResumeCommentDto toCommentDto(ResumeComment c) {
+        // Fetch author details
+        User author = userRepository.findById(c.getAuthorId())
+                .orElse(null);
+        
         return ResumeCommentDto.builder()
                 .id(c.getId())
-                .reviewId(c.getReview().getId())
-                .authorId(c.getAuthor().getId())
-                .authorName(c.getAuthor().getFullName())
-                .authorRole(c.getAuthor().getUserRole() != null ? c.getAuthor().getUserRole().name() : null)
-                .authorProfilePicture(c.getAuthor().getProfilePicture())
+                .reviewId(c.getReviewId())
+                .authorId(author != null ? author.getId() : null)
+                .authorName(author != null ? author.getFullName() : null)
+                .authorRole(author != null && author.getUserRole() != null ? author.getUserRole().name() : null)
+                .authorProfilePicture(author != null ? author.getProfilePicture() : null)
                 .content(c.getContent())
                 .createdAt(c.getCreatedAt())
                 .build();

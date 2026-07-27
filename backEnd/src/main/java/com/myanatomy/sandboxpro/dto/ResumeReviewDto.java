@@ -8,10 +8,10 @@ import java.util.List;
 
 @Data @NoArgsConstructor @AllArgsConstructor @Builder
 public class ResumeReviewDto {
-    private Long id;
-    private Long resumeId;
+    private String id;
+    private String resumeId;
     private String resumeTitle;
-    private Long reviewerId;
+    private String reviewerId;
     private String reviewerName;
     private String reviewerRole;
     private String reviewerCompany;

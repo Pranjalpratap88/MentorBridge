@@ -1,26 +1,22 @@
 package com.myanatomy.sandboxpro.repository;
 
 import com.myanatomy.sandboxpro.model.Notification;
-import com.myanatomy.sandboxpro.model.User;
-import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Modifying;
-import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.mongodb.repository.MongoRepository;
 import org.springframework.stereotype.Repository;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
 @Repository
-public interface NotificationRepository extends JpaRepository<Notification, Long> {
+public interface NotificationRepository extends MongoRepository<Notification, String> {
 
-    List<Notification> findByRecipientOrderByCreatedAtDesc(User recipient);
+    List<Notification> findByRecipientIdOrderByCreatedAtDesc(String recipientId);
 
-    List<Notification> findByRecipientAndIsReadFalseOrderByCreatedAtDesc(User recipient);
+    List<Notification> findByRecipientIdAndIsReadFalseOrderByCreatedAtDesc(String recipientId);
 
-    long countByRecipientAndIsReadFalse(User recipient);
+    long countByRecipientIdAndIsReadFalse(String recipientId);
 
-    @Modifying
-    @Transactional
-    @Query("UPDATE Notification n SET n.isRead = true WHERE n.recipient = :recipient")
-    void markAllAsReadForUser(User recipient);
+    // Note: Batch update needs to be implemented in service layer using MongoTemplate
+    List<Notification> findByRecipientIdAndIsReadFalse(String recipientId);
+    
+    void deleteByRecipientId(String recipientId);
 }

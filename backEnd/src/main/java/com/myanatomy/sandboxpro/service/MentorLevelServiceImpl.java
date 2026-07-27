@@ -121,7 +121,7 @@ public class MentorLevelServiceImpl implements MentorLevelService {
     @Override
     @Transactional
     public MentorLevelDto awardMentorPoints(User mentor, MentorActivity.ActivityType activityType,
-                                           Integer points, Long relatedEntityId, String description) {
+                                           Integer points, String relatedEntityId, String description) {
         // Validate user is a mentor (SENIOR_STUDENT or ALUMNI)
         if (mentor.getUserRole() != UserRole.SENIOR_STUDENT && mentor.getUserRole() != UserRole.ALUMNI) {
             throw new AppException("Only Senior Students and Alumni can earn mentor points", HttpStatus.BAD_REQUEST);
@@ -138,7 +138,7 @@ public class MentorLevelServiceImpl implements MentorLevelService {
 
         // Create activity record
         MentorActivity activity = MentorActivity.builder()
-            .mentor(mentor)
+            .mentorId(mentor.getId())
             .activityType(activityType)
             .pointsEarned(points)
             .activityDate(LocalDate.now())
@@ -280,7 +280,7 @@ public class MentorLevelServiceImpl implements MentorLevelService {
             return Collections.emptyList();
         }
 
-        List<MentorActivity> activities = mentorActivityRepository.findByMentorOrderByCreatedAtDesc(user);
+        List<MentorActivity> activities = mentorActivityRepository.findByMentorIdOrderByCreatedAtDesc(user.getId());
         
         return activities.stream()
             .map(activity -> MentorActivityDto.builder()
@@ -300,8 +300,8 @@ public class MentorLevelServiceImpl implements MentorLevelService {
         LocalDate today = LocalDate.now();
         
         // Check if already awarded today
-        Optional<MentorActivity> existingBonus = mentorActivityRepository.findDailyActivityBonus(
-            mentor, MentorActivity.ActivityType.DAILY_ACTIVE_BONUS, today);
+        Optional<MentorActivity> existingBonus = mentorActivityRepository.findByMentorIdAndActivityTypeAndActivityDate(
+            mentor.getId(), MentorActivity.ActivityType.DAILY_ACTIVE_BONUS, today);
 
         if (existingBonus.isEmpty()) {
             awardMentorPoints(mentor, MentorActivity.ActivityType.DAILY_ACTIVE_BONUS, 2, null,
@@ -310,8 +310,8 @@ public class MentorLevelServiceImpl implements MentorLevelService {
     }
 
     @Override
-    public Boolean canAwardPointsForQuery(User mentor, Long queryId, Integer newPoints) {
-        Integer currentTotal = mentorActivityRepository.getTotalPointsFromQuery(mentor, queryId);
+    public Boolean canAwardPointsForQuery(User mentor, String queryId, Integer newPoints) {
+        Integer currentTotal = mentorActivityRepository.getTotalPointsFromQuery(mentor.getId(), queryId);
         if (currentTotal == null) currentTotal = 0;
         
         return (currentTotal + newPoints) <= 20;

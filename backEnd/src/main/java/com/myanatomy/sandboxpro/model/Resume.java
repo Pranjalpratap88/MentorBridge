@@ -1,12 +1,12 @@
 package com.myanatomy.sandboxpro.model;
 
-import jakarta.persistence.*;
+import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.mapping.Document;
+import org.springframework.data.mongodb.core.index.Indexed;
 import lombok.*;
 import java.time.LocalDateTime;
-import java.util.List;
 
-@Entity
-@Table(name = "resumes")
+@Document(collection = "resumes")
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
@@ -14,28 +14,22 @@ import java.util.List;
 public class Resume {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    private String id;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "owner_id", nullable = false)
-    private User owner;
+    @Indexed
+    private String ownerId;  // Reference to User
 
-    @Column(nullable = false)
     private String originalFileName;
 
-    @Column(nullable = false)
     private String storedFileName; // UUID-based name on disk
 
-    @Column(nullable = false)
     private String filePath;
 
     private Long fileSizeBytes;
 
-    @Column(nullable = false)
     private String title; // user-given label e.g. "Software Engineer Resume v2"
 
-    @Enumerated(EnumType.STRING)
+    @Indexed
     @Builder.Default
     private ResumeStatus status = ResumeStatus.ACTIVE;
 
@@ -57,15 +51,10 @@ public class Resume {
 
     private LocalDateTime updatedAt;
 
-    @OneToMany(mappedBy = "resume", cascade = CascadeType.ALL, orphanRemoval = true)
-    private List<ResumeReviewEntity> reviews;
+    // Note: reviews will be stored in separate collection
+    // Use reviewIds or query reviews separately
 
     public enum ResumeStatus {
         ACTIVE, ARCHIVED, DELETED
-    }
-
-    @PreUpdate
-    public void preUpdate() {
-        this.updatedAt = LocalDateTime.now();
     }
 }

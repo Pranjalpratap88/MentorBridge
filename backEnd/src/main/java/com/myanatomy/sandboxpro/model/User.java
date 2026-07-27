@@ -1,39 +1,37 @@
 package com.myanatomy.sandboxpro.model;
 
-import jakarta.persistence.*;
+import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.mapping.Document;
+import org.springframework.data.mongodb.core.index.Indexed;
 import lombok.*;
 import java.time.LocalDateTime;
 import java.util.Set;
 
-@Entity
-@Table(name = "users")
+@Document(collection = "users")
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
 public class User {
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    private String id;
 
-    @Column(nullable = false, unique = true)
+    @Indexed(unique = true)
     private String username;
 
-    @Column(nullable = false)
     private String password;
 
-    @Column(nullable = false, unique = true)
+    @Indexed(unique = true)
     private String email;
 
-    @Column(nullable = false)
     private String fullName;
 
     // Role-based fields
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    @Indexed
     private UserRole userRole; // STUDENT, SENIOR_STUDENT, ALUMNI, MENTOR
 
     // Student/Senior Student fields
+    @Indexed
     private String college;
     private String graduationYear;
     private String degree;
@@ -47,10 +45,7 @@ public class User {
     private String linkedinProfile;
     private String achievements;
 
-    // Common fields
-    @ElementCollection(fetch = FetchType.EAGER)
-    @CollectionTable(name = "user_roles", joinColumns = @JoinColumn(name = "user_id"))
-    @Enumerated(EnumType.STRING)
+    // Common fields - embedded as list
     private Set<Role> roles; // System roles (ADMIN, USER, etc.)
 
     // Reputation system (DEPRECATED - kept for backward compatibility, will be removed in future)
@@ -72,7 +67,6 @@ public class User {
 
     // Account verification
     @Builder.Default
-    @Column(nullable = false, columnDefinition = "BOOLEAN DEFAULT FALSE")
     private Boolean emailVerified = false;
     private String emailVerificationToken;
     private LocalDateTime emailVerificationExpiry;
@@ -83,10 +77,8 @@ public class User {
 
     // Account status
     @Builder.Default
-    @Column(nullable = false, columnDefinition = "BOOLEAN DEFAULT TRUE")
     private Boolean accountEnabled = true;
     @Builder.Default
-    @Column(nullable = false, columnDefinition = "BOOLEAN DEFAULT FALSE")
     private Boolean accountLocked = false;
 
     // Timestamps
@@ -94,9 +86,4 @@ public class User {
     private LocalDateTime createdAt = LocalDateTime.now();
     private LocalDateTime updatedAt;
     private LocalDateTime lastLoginAt;
-
-    @PreUpdate
-    public void preUpdate() {
-        this.updatedAt = LocalDateTime.now();
-    }
 }

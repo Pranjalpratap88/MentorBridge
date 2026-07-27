@@ -5,11 +5,11 @@ import java.time.LocalDateTime;
 
 @Data @NoArgsConstructor @AllArgsConstructor @Builder
 public class MessageDto {
-    private Long id;
-    private Long senderId;
+    private String id;
+    private String senderId;
     private String senderName;
     private String senderProfilePicture;
-    private Long receiverId;
+    private String receiverId;
     private String receiverName;
     private String receiverProfilePicture;
     private String content;

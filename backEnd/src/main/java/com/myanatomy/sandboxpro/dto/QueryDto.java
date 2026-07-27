@@ -16,16 +16,16 @@ import java.util.List;
 @AllArgsConstructor
 @Builder
 public class QueryDto {
-    private Long id;
+    private String id;
     private String title;
     private String content;
     private String tags;
     private String college; // College where the query is visible
     private QueryStatus status;
-    private Long studentId;
+    private String studentId;
     private String studentName;
     private String studentProfilePicture;
-    private Long assignedToId;
+    private String assignedToId;
     private String assignedToName;
     private UserRole targetRole;
 
@@ -38,7 +38,7 @@ public class QueryDto {
     private List<String> targetRoleList;
 
     // Inbound from frontend: multiple recipient IDs
-    private List<Long> assignedToIds;
+    private List<String> assignedToIds;
 
     private Integer popularCount;
     private Boolean isPopular;

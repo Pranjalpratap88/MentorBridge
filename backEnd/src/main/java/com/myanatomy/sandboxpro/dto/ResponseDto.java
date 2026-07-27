@@ -12,10 +12,10 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 @Builder
 public class ResponseDto {
-    private Long id;
+    private String id;
     private String content;
-    private Long queryId;
-    private Long mentorId;
+    private String queryId;
+    private String mentorId;
     private String mentorName;
     private String mentorProfilePicture;
     private String mentorRole;

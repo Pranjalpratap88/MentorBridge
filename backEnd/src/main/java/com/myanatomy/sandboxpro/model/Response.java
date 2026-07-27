@@ -1,30 +1,27 @@
 package com.myanatomy.sandboxpro.model;
 
-import jakarta.persistence.*;
+import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.mapping.Document;
+import org.springframework.data.mongodb.core.index.Indexed;
 import lombok.*;
 import java.time.LocalDateTime;
 
-@Entity
-@Table(name = "responses")
+@Document(collection = "responses")
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
 public class Response {
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    private String id;
 
-    @Column(nullable = false, columnDefinition = "TEXT")
     private String content;
 
-    @ManyToOne
-    @JoinColumn(name = "query_id", nullable = false)
-    private Query query;
+    @Indexed
+    private String queryId;  // Reference to Query
 
-    @ManyToOne
-    @JoinColumn(name = "user_id", nullable = false)
-    private User mentor;
+    @Indexed
+    private String mentorId;  // Reference to User (mentor)
 
     @Builder.Default
     private Boolean isBestAnswer = false;

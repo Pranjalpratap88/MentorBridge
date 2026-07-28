@@ -14,10 +14,10 @@ backEnd/mvnw.cmd
 
 # ── Spring Boot Sensitive Files ───────────────────────────────────────────────
 # IMPORTANT: Contains database credentials, JWT secrets, email passwords
-backEnd/src/main/resources/application.properties
-backEnd/src/main/resources/application-*.properties
-backEnd/src/main/resources/application.yml
-backEnd/src/main/resources/application-*.yml
+# backEnd/src/main/resources/application.properties
+# backEnd/src/main/resources/application-*.properties
+# backEnd/src/main/resources/application.yml
+# backEnd/src/main/resources/application-*.yml
 
 # ── Uploaded Files (User Generated Content) ───────────────────────────────────
 backEnd/uploads/

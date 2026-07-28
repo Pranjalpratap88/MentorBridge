@@ -8,8 +8,8 @@ WORKDIR /app
 COPY pom.xml .
 RUN mvn dependency:go-offline -B
 
-# Copy source code
-COPY src ./src
+# Copy entire source directory
+COPY . .
 
 # Build the application (skip tests for faster builds)
 RUN mvn clean package -DskipTests

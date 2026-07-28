@@ -1,11 +1,11 @@
 services:
   - type: web
     name: mentorbridge-api
-    runtime: java
+    runtime: docker
     plan: free
     region: oregon
-    buildCommand: cd backEnd && mvn clean install -DskipTests
-    startCommand: cd backEnd && java -Dserver.port=$PORT -jar target/sandboxpro-0.0.1-SNAPSHOT.jar
+    dockerfilePath: ./backEnd/Dockerfile
+    dockerContext: ./backEnd
     envVars:
       - key: MONGODB_URI
         sync: false  # Set manually in Render dashboard

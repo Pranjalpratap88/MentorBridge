@@ -46,6 +46,9 @@ frontEnd/.vite-temp/
 frontEnd/.env
 frontEnd/.env.local
 frontEnd/.env.*.local
+backEnd/.env
+backEnd/.env.local
+backEnd/.env.*.local
 
 # ── Logs ───────────────────────────────────────────────────────────────────────
 *.log

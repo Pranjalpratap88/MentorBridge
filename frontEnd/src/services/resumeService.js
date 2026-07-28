@@ -1,4 +1,5 @@
 import api from './api';
+import API_BASE_URL from '../config/api';
 
 const resumeService = {
   // Upload a resume PDF
@@ -18,7 +19,7 @@ const resumeService = {
   // Get PDF as blob URL (fetches with JWT, returns object URL for iframe/download)
   getPdfBlobUrl: async (id) => {
     const token = localStorage.getItem('token');
-    const response = await fetch(`http://localhost:8080/api/resumes/${id}/download`, {
+    const response = await fetch(`${API_BASE_URL}/api/resumes/${id}/download`, {
       headers: { Authorization: `Bearer ${token}` },
     });
     if (!response.ok) throw new Error('Failed to load PDF');
@@ -27,7 +28,7 @@ const resumeService = {
   },
 
   // Get PDF download URL (returns URL string for PDF download link)
-  getDownloadUrl: (id) => `http://localhost:8080/api/resumes/${id}/download`,
+  getDownloadUrl: (id) => `${API_BASE_URL}/api/resumes/${id}/download`,
 
   // Update resume settings (visibility, review request, etc.)
   updateSettings: (id, data) => api.put(`/resumes/${id}/settings`, data),

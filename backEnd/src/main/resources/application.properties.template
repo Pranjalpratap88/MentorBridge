@@ -1,11 +1,10 @@
 # ══════════════════════════════════════════════════════════════════════════════
-# MentorBridge Application Configuration Template
+# MentorBridge Application Configuration - PRODUCTION READY
 # ══════════════════════════════════════════════════════════════════════════════
 # 
-# INSTRUCTIONS:
-# 1. Copy this file and rename it to: application.properties
-# 2. Fill in all the placeholder values with your actual configuration
-# 3. NEVER commit application.properties to GitHub (it's in .gitignore)
+# This file uses environment variables for deployment on Render/Railway/Heroku
+# For local development: Copy to application.properties and fill in values
+# For production: Set these as environment variables in your hosting platform
 #
 # ══════════════════════════════════════════════════════════════════════════════
 
@@ -13,29 +12,80 @@
 spring.application.name=MentorBridge
 
 # Server Configuration
-server.port=8080
+server.port=${PORT:8080}
 
-# Frontend URL
-app.frontend.url=http://localhost:3000
+# Frontend URL (IMPORTANT: Update this with your Vercel frontend URL)
+app.frontend.url=${FRONTEND_URL:http://localhost:3000}
 
 # ══════════════════════════════════════════════════════════════════════════════
 # MongoDB Atlas Configuration
 # ══════════════════════════════════════════════════════════════════════════════
-# IMPORTANT: Replace with your MongoDB Atlas connection string
-# Format: mongodb+srv://USERNAME:PASSWORD@CLUSTER.mongodb.net/DATABASE_NAME?retryWrites=true&w=majority
-# Get it from: MongoDB Atlas Dashboard → Database → Connect → Connect your application
-spring.data.mongodb.uri=mongodb+srv://YOUR_USERNAME:YOUR_PASSWORD@YOUR_CLUSTER.mongodb.net/YOUR_DATABASE?retryWrites=true&w=majority
-spring.data.mongodb.database=mentorbridge_db
+spring.data.mongodb.uri=${MONGODB_URI:mongodb+srv://YOUR_USERNAME:YOUR_PASSWORD@YOUR_CLUSTER.mongodb.net/YOUR_DATABASE?retryWrites=true&w=majority}
+spring.data.mongodb.database=${MONGODB_DATABASE:mentorbridge_db}
 spring.data.mongodb.auto-index-creation=true
 
 # ══════════════════════════════════════════════════════════════════════════════
 # JWT Configuration
 # ══════════════════════════════════════════════════════════════════════════════
-# IMPORTANT: Generate a strong secret key (minimum 256-bit)
-# Generate using: openssl rand -base64 64
-# Or use: https://www.allkeysgenerator.com/Random/Security-Encryption-Key-Generator.aspx
-app.jwt-secret=YOUR_SUPER_SECRET_JWT_KEY_HERE_MINIMUM_256_BITS_GENERATE_A_NEW_ONE
-app.jwt-expiration-milliseconds=86400000
+app.jwt-secret=${JWT_SECRET:YOUR_SUPER_SECRET_JWT_KEY_HERE_MINIMUM_256_BITS_GENERATE_A_NEW_ONE}
+app.jwt-expiration-milliseconds=${JWT_EXPIRATION:86400000}
+
+# ══════════════════════════════════════════════════════════════════════════════
+# Email Configuration (Gmail SMTP)
+# ══════════════════════════════════════════════════════════════════════════════
+spring.mail.host=${MAIL_HOST:smtp.gmail.com}
+spring.mail.port=${MAIL_PORT:587}
+spring.mail.username=${MAIL_USERNAME:YOUR_EMAIL@gmail.com}
+spring.mail.password=${MAIL_PASSWORD:YOUR_16_CHARACTER_APP_PASSWORD}
+spring.mail.properties.mail.smtp.auth=true
+spring.mail.properties.mail.smtp.starttls.enable=true
+spring.mail.properties.mail.smtp.starttls.required=true
+
+# Email sender details
+app.email.from=${EMAIL_FROM:noreply@mentorbridge.com}
+app.email.from-name=${EMAIL_FROM_NAME:MentorBridge}
+
+# ══════════════════════════════════════════════════════════════════════════════
+# File Upload Configuration
+# ══════════════════════════════════════════════════════════════════════════════
+spring.servlet.multipart.enabled=true
+spring.servlet.multipart.max-file-size=${MAX_FILE_SIZE:10MB}
+spring.servlet.multipart.max-request-size=${MAX_REQUEST_SIZE:10MB}
+
+# Resume Upload Path
+app.resume.upload-dir=${UPLOAD_DIR:uploads/resumes}
+
+# ══════════════════════════════════════════════════════════════════════════════
+# Logging Configuration
+# ══════════════════════════════════════════════════════════════════════════════
+logging.level.root=${LOG_LEVEL_ROOT:INFO}
+logging.level.com.myanatomy.sandboxpro=${LOG_LEVEL_APP:DEBUG}
+logging.level.org.springframework.security=${LOG_LEVEL_SECURITY:INFO}
+logging.level.org.springframework.data.mongodb=${LOG_LEVEL_MONGODB:INFO}
+
+# ══════════════════════════════════════════════════════════════════════════════
+# CORS Configuration
+# ══════════════════════════════════════════════════════════════════════════════
+app.cors.allowed-origins=${CORS_ALLOWED_ORIGINS:http://localhost:3000,http://localhost:5173}
+app.cors.allowed-methods=${CORS_ALLOWED_METHODS:GET,POST,PUT,DELETE,OPTIONS}
+app.cors.allowed-headers=${CORS_ALLOWED_HEADERS:*}
+app.cors.allow-credentials=${CORS_ALLOW_CREDENTIALS:true}
+
+# ══════════════════════════════════════════════════════════════════════════════
+# Jackson Configuration (JSON)
+# ══════════════════════════════════════════════════════════════════════════════
+spring.jackson.serialization.write-dates-as-timestamps=false
+spring.jackson.time-zone=${TIMEZONE:Asia/Kolkata}
+
+# ══════════════════════════════════════════════════════════════════════════════
+# Production Profile Configuration
+# ══════════════════════════════════════════════════════════════════════════════
+# Set SPRING_PROFILES_ACTIVE=production in your hosting platform
+spring.config.activate.on-profile=production
+
+# ══════════════════════════════════════════════════════════════════════════════
+# END OF CONFIGURATION
+# ══════════════════════════════════════════════════════════════════════════════
 
 # ══════════════════════════════════════════════════════════════════════════════
 # Email Configuration (Gmail SMTP)
